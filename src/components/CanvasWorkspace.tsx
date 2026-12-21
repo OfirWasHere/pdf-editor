@@ -1,0 +1,257 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { FileUp, ImagePlus } from 'lucide-react';
+import { useEditorStore } from '../store/useEditorStore';
+import { PageView } from './PageView';
+import {
+  createImageElementFromFile,
+  exportCurrentDocument,
+  openPdfFile,
+} from '../utils/fileActions';
+import { PT_TO_PX } from '../utils/units';
+
+interface CanvasWorkspaceProps {
+  scrollContainerRef: React.RefObject<HTMLDivElement | null>;
+  registerPageNode: (pageId: string, node: HTMLDivElement | null) => void;
+}
+
+export const CanvasWorkspace: React.FC<CanvasWorkspaceProps> = ({
+  scrollContainerRef,
+  registerPageNode,
+}) => {
+  const pages = useEditorStore((s) => s.pages);
+  const activePageId = useEditorStore((s) => s.activePageId);
+  const zoom = useEditorStore((s) => s.zoom);
+  const setZoom = useEditorStore((s) => s.setZoom);
+  const undo = useEditorStore((s) => s.undo);
+  const redo = useEditorStore((s) => s.redo);
+  const deleteSelectedElement = useEditorStore((s) => s.deleteSelectedElement);
+  const duplicateSelectedElement = useEditorStore((s) => s.duplicateSelectedElement);
+  const setActiveTool = useEditorStore((s) => s.setActiveTool);
+  const selectElement = useEditorStore((s) => s.selectElement);
+  const setEditingElementId = useEditorStore((s) => s.setEditingElementId);
+  const addElement = useEditorStore((s) => s.addElement);
+  const pushToast = useEditorStore((s) => s.pushToast);
+
+  const [dragState, setDragState] = useState<'none' | 'pdf' | 'image'>('none');
+  const dragDepthRef = useRef(0);
+
+  // Global keyboard shortcuts (Word & Acrobat conventions)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isInputFocused =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+
+      const mod = e.ctrlKey || e.metaKey;
+
+      if (mod && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        void exportCurrentDocument();
+        return;
+      }
+
+      if (e.key === 'Escape') {
+        setEditingElementId(null);
+        setActiveTool('select');
+        selectElement(useEditorStore.getState().activePageId, null);
+        return;
+      }
+
+      if (isInputFocused) return;
+
+      if (mod && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        undo();
+      } else if (
+        (mod && e.key.toLowerCase() === 'y') ||
+        (mod && e.shiftKey && e.key.toLowerCase() === 'z')
+      ) {
+        e.preventDefault();
+        redo();
+      } else if (mod && e.key.toLowerCase() === 'd') {
+        e.preventDefault();
+        duplicateSelectedElement();
+      } else if (e.key === 'Delete' || e.key === 'Backspace') {
+        if (useEditorStore.getState().selectedElementId) {
+          e.preventDefault();
+          deleteSelectedElement();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    undo,
+    redo,
+    deleteSelectedElement,
+    duplicateSelectedElement,
+    setActiveTool,
+    selectElement,
+    setEditingElementId,
+  ]);
+
+  // Ctrl + Wheel smooth zooming
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      const delta = e.deltaY > 0 ? -0.1 : 0.1;
+      setZoom(useEditorStore.getState().zoom + delta);
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [scrollContainerRef, setZoom]);
+
+  // Fit-width helper on initial mount for crisp viewing
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    const firstPage = useEditorStore.getState().pages[0];
+    if (!el || !firstPage) return;
+    const available = el.clientWidth - 96;
+    if (available > 300) {
+      const ideal = Math.min(1.05, Math.max(0.65, available / (firstPage.widthPt * PT_TO_PX)));
+      setZoom(ideal);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleDragEnter = useCallback((e: React.DragEvent) => {
+    if (!e.dataTransfer.types.includes('Files')) return;
+    e.preventDefault();
+    dragDepthRef.current += 1;
+    const item = e.dataTransfer.items?.[0];
+    if (item && item.type.startsWith('image/')) {
+      setDragState('image');
+    } else {
+      setDragState('pdf');
+    }
+  }, []);
+
+  const handleDragOver = useCallback((e: React.DragEvent) => {
+    if (!e.dataTransfer.types.includes('Files')) return;
+    e.preventDefault();
+  }, []);
+
+  const handleDragLeave = useCallback((e: React.DragEvent) => {
+    if (!e.dataTransfer.types.includes('Files')) return;
+    e.preventDefault();
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) {
+      setDragState('none');
+    }
+  }, []);
+
+  const handleDrop = useCallback(
+    async (e: React.DragEvent) => {
+      e.preventDefault();
+      dragDepthRef.current = 0;
+      setDragState('none');
+
+      const files = Array.from(e.dataTransfer.files);
+      if (files.length === 0) return;
+
+      const pdfFile = files.find(
+        (f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf')
+      );
+      if (pdfFile) {
+        await openPdfFile(pdfFile, e.shiftKey);
+        return;
+      }
+
+      const imageFile = files.find((f) => f.type.startsWith('image/'));
+      if (imageFile) {
+        const state = useEditorStore.getState();
+        const targetPage =
+          state.pages.find((p) => p.id === activePageId) ?? state.pages[0];
+        if (!targetPage) return;
+        try {
+          const el = await createImageElementFromFile(
+            imageFile,
+            targetPage.widthPt,
+            targetPage.heightPt
+          );
+          addElement(targetPage.id, el);
+          pushToast(`Added image "${imageFile.name}"`, 'success');
+        } catch {
+          pushToast('Could not read dropped image.', 'error');
+        }
+        return;
+      }
+
+      pushToast('Drop a .pdf file to open/edit, or a PNG/JPG image to insert.', 'info');
+    },
+    [activePageId, addElement, pushToast]
+  );
+
+  return (
+    <main
+      ref={scrollContainerRef}
+      onDragEnter={handleDragEnter}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={(e) => void handleDrop(e)}
+      onPointerDown={(e) => {
+        if (e.target === e.currentTarget) {
+          selectElement(activePageId, null);
+        }
+      }}
+      className="relative flex-1 overflow-auto bg-slate-200/80 px-6 py-8"
+      data-zoom={zoom}
+    >
+      <div className="flex flex-col items-center gap-8 min-w-max pb-16">
+        {pages.map((page, idx) => (
+          <PageView
+            key={page.id}
+            page={page}
+            pageNumber={idx + 1}
+            registerNode={registerPageNode}
+          />
+        ))}
+      </div>
+
+      {/* Full-stage Drag & Drop Overlay */}
+      {dragState !== 'none' && (
+        <div className="fixed inset-0 z-50 bg-blue-900/40 backdrop-blur-[2px] flex items-center justify-center pointer-events-none">
+          <div className="bg-white rounded-2xl shadow-2xl border-2 border-dashed border-blue-500 px-10 py-8 flex flex-col items-center gap-3 text-center max-w-md">
+            {dragState === 'image' ? (
+              <>
+                <div className="w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center">
+                  <ImagePlus className="w-7 h-7" />
+                </div>
+                <h2 className="text-lg font-bold text-slate-900">
+                  Drop Image onto Active Page
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Release to insert this PNG or JPEG image directly onto your page.
+                </p>
+              </>
+            ) : (
+              <>
+                <div className="w-14 h-14 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center">
+                  <FileUp className="w-7 h-7" />
+                </div>
+                <h2 className="text-lg font-bold text-slate-900">
+                  Drop PDF to Open &amp; Edit
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Release to open this PDF instantly in your browser. Hold{' '}
+                  <kbd className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-300 font-mono text-[10px]">
+                    Shift
+                  </kbd>{' '}
+                  while dropping to append pages to the current document.
+                </p>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </main>
+  );
+};

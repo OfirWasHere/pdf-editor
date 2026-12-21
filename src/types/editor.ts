@@ -1,0 +1,146 @@
+export type Unit = 'mm' | 'in' | 'pt';
+
+export type RibbonTab = 'home' | 'insert' | 'layout' | 'edit-pdf';
+
+export type ToolMode =
+  | 'select'
+  | 'text'
+  | 'edit-pdf-text'
+  | 'whiteout'
+  | 'highlight'
+  | 'rect'
+  | 'ellipse'
+  | 'line'
+  | 'draw';
+
+export type FontFamilyKey = 'helvetica' | 'times' | 'courier';
+
+export type TextAlign = 'left' | 'center' | 'right';
+
+export interface PagePreset {
+  id: string;
+  label: string;
+  widthPt: number;
+  heightPt: number;
+  description: string;
+}
+
+export const PAGE_PRESETS: PagePreset[] = [
+  { id: 'a4', label: 'A4', widthPt: 595.28, heightPt: 841.89, description: '210 × 297 mm' },
+  { id: 'letter', label: 'US Letter', widthPt: 612, heightPt: 792, description: '8.5 × 11 in' },
+  { id: 'legal', label: 'US Legal', widthPt: 612, heightPt: 1008, description: '8.5 × 14 in' },
+  { id: 'tabloid', label: 'Tabloid', widthPt: 792, heightPt: 1224, description: '11 × 17 in' },
+  { id: 'a5', label: 'A5', widthPt: 419.53, heightPt: 595.28, description: '148 × 210 mm' },
+  { id: 'long', label: 'Long Page', widthPt: 595.28, heightPt: 1400, description: '210 × 494 mm' },
+  { id: 'slides', label: 'Widescreen 16:9', widthPt: 960, heightPt: 540, description: '13.3 × 7.5 in' },
+];
+
+export interface PageMargins {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+export interface ImportedPageSource {
+  sourcePdfId: string;
+  pageIndex: number;
+  originalWidthPt: number;
+  originalHeightPt: number;
+}
+
+export interface BaseElement {
+  id: string;
+  x: number; // pt from left
+  y: number; // pt from top
+  width: number; // pt
+  height: number; // pt
+  opacity: number; // 0..1
+  rotation?: number; // degrees
+}
+
+export interface TextElement extends BaseElement {
+  type: 'text';
+  text: string;
+  fontFamily: FontFamilyKey;
+  fontSize: number; // pt
+  bold: boolean;
+  italic: boolean;
+  underline: boolean;
+  color: string; // hex e.g. #111827
+  backgroundColor: string; // hex or 'transparent'
+  align: TextAlign;
+  lineHeight: number; // multiplier e.g. 1.35
+  /** True when masking original PDF text underneath in Acrobat-style editing */
+  isPdfReplacement?: boolean;
+  /** ID of the DetectedTextBlock replaced by this element */
+  replacedBlockId?: string;
+}
+
+export interface ImageElement extends BaseElement {
+  type: 'image';
+  dataUrl: string;
+  mimeType: 'image/png' | 'image/jpeg';
+  aspectRatio: number;
+}
+
+export type ShapeKind = 'rect' | 'ellipse' | 'line' | 'highlight' | 'whiteout';
+
+export interface ShapeElement extends BaseElement {
+  type: 'shape';
+  shapeKind: ShapeKind;
+  fillColor: string; // hex or 'transparent'
+  strokeColor: string; // hex or 'transparent'
+  strokeWidth: number; // pt
+}
+
+export interface DrawingElement extends BaseElement {
+  type: 'drawing';
+  /** Normalized points relative to element (x, y) in pt */
+  points: Array<{ x: number; y: number }>;
+  strokeColor: string;
+  strokeWidth: number; // pt
+}
+
+export type PageElement =
+  | TextElement
+  | ImageElement
+  | ShapeElement
+  | DrawingElement;
+
+export interface PageModel {
+  id: string;
+  source?: ImportedPageSource;
+  widthPt: number;
+  heightPt: number;
+  rotation: 0 | 90 | 180 | 270;
+  backgroundColor: string;
+  margins: PageMargins;
+  elements: PageElement[];
+  /** Detected PDF text block IDs currently masked/edited */
+  replacedBlockIds: string[];
+}
+
+export interface DetectedTextBlock {
+  id: string;
+  text: string;
+  x: number; // pt from top-left
+  y: number; // pt from top-left
+  width: number; // pt
+  height: number; // pt
+  fontSize: number; // pt
+  fontFamily: FontFamilyKey;
+  bold: boolean;
+  italic: boolean;
+}
+
+export interface DocumentSnapshot {
+  title: string;
+  pages: PageModel[];
+}
+
+export interface ToastMessage {
+  id: string;
+  message: string;
+  tone: 'info' | 'success' | 'error';
+}

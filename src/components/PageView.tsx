@@ -1,0 +1,816 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { GripHorizontal } from 'lucide-react';
+import { useEditorStore } from '../store/useEditorStore';
+import type {
+  DetectedTextBlock,
+  DrawingElement,
+  PageElement,
+  PageModel,
+  ShapeElement,
+  TextElement,
+} from '../types/editor';
+import {
+  extractPageTextBlocks,
+  renderSourcePageToCanvas,
+} from '../pdf/pdfLoader';
+import {
+  PT_TO_PX,
+  clamp,
+  createId,
+  cssFontFamily,
+  formatUnitValue,
+  ptToPx,
+  pxToPt,
+} from '../utils/units';
+
+type ResizeHandle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
+
+const RESIZE_HANDLES: Array<{
+  dir: ResizeHandle;
+  style: React.CSSProperties;
+  cursor: string;
+}> = [
+  { dir: 'nw', style: { top: -4, left: -4 }, cursor: 'nwse-resize' },
+  { dir: 'n', style: { top: -4, left: '50%', transform: 'translateX(-50%)' }, cursor: 'ns-resize' },
+  { dir: 'ne', style: { top: -4, right: -4 }, cursor: 'nesw-resize' },
+  { dir: 'e', style: { top: '50%', right: -4, transform: 'translateY(-50%)' }, cursor: 'ew-resize' },
+  { dir: 'se', style: { bottom: -4, right: -4 }, cursor: 'nwse-resize' },
+  { dir: 's', style: { bottom: -4, left: '50%', transform: 'translateX(-50%)' }, cursor: 'ns-resize' },
+  { dir: 'sw', style: { bottom: -4, left: -4 }, cursor: 'nesw-resize' },
+  { dir: 'w', style: { top: '50%', left: -4, transform: 'translateY(-50%)' }, cursor: 'ew-resize' },
+];
+
+interface PageViewProps {
+  page: PageModel;
+  pageNumber: number;
+  registerNode: (pageId: string, node: HTMLDivElement | null) => void;
+}
+
+export const PageView: React.FC<PageViewProps> = ({
+  page,
+  pageNumber,
+  registerNode,
+}) => {
+  const zoom = useEditorStore((s) => s.zoom);
+  const unit = useEditorStore((s) => s.unit);
+  const activeTool = useEditorStore((s) => s.activeTool);
+  const activePageId = useEditorStore((s) => s.activePageId);
+  const selectedElementId = useEditorStore((s) => s.selectedElementId);
+  const editingElementId = useEditorStore((s) => s.editingElementId);
+  const showMargins = useEditorStore((s) => s.showMargins);
+
+  const textDefaults = useEditorStore((s) => s.textDefaults);
+  const drawColor = useEditorStore((s) => s.drawColor);
+  const drawWidth = useEditorStore((s) => s.drawWidth);
+  const highlightColor = useEditorStore((s) => s.highlightColor);
+
+  const setActivePageId = useEditorStore((s) => s.setActivePageId);
+  const selectElement = useEditorStore((s) => s.selectElement);
+  const setEditingElementId = useEditorStore((s) => s.setEditingElementId);
+  const setActiveTool = useEditorStore((s) => s.setActiveTool);
+  const addElement = useEditorStore((s) => s.addElement);
+  const updateElement = useEditorStore((s) => s.updateElement);
+  const resizePage = useEditorStore((s) => s.resizePage);
+  const replacePdfTextBlock = useEditorStore((s) => s.replacePdfTextBlock);
+  const commitHistorySnapshot = useEditorStore((s) => s.commitHistorySnapshot);
+
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const surfaceRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  const [isVisible, setIsVisible] = useState(false);
+  const [detectedBlocks, setDetectedBlocks] = useState<DetectedTextBlock[]>([]);
+  const [isResizingLength, setIsResizingLength] = useState(false);
+
+  // Draft shape or freehand stroke while dragging
+  const [draftShape, setDraftShape] = useState<{
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  } | null>(null);
+  const [draftStroke, setDraftStroke] = useState<Array<{ x: number; y: number }> | null>(null);
+
+  // Lazy visibility observer so multi-page PDFs only render nearby canvases
+  useEffect(() => {
+    const el = wrapperRef.current;
+    registerNode(page.id, el);
+    if (!el) return;
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]) {
+          setIsVisible(entries[0].isIntersecting);
+        }
+      },
+      { rootMargin: '700px 0px' }
+    );
+    obs.observe(el);
+    return () => {
+      obs.disconnect();
+      registerNode(page.id, null);
+    };
+  }, [page.id, registerNode]);
+
+  // Debounced crisp pdf.js rendering when visible or zoom/rotation changes
+  useEffect(() => {
+    if (!isVisible || !page.source || !canvasRef.current) return;
+    let cancelled = false;
+    let renderTask: { cancel: () => void; promise: Promise<void> } | null = null;
+
+    const timer = window.setTimeout(() => {
+      if (cancelled || !canvasRef.current || !page.source) return;
+      void (async () => {
+        try {
+          const task = await renderSourcePageToCanvas(
+            page.source!.sourcePdfId,
+            page.source!.pageIndex,
+            canvasRef.current!,
+            PT_TO_PX * zoom,
+            page.rotation
+          );
+          if (cancelled) {
+            task?.cancel();
+            return;
+          }
+          renderTask = task;
+          await task?.promise;
+        } catch {
+          // Ignore normal cancellation when zooming quickly
+        }
+      })();
+    }, 45);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      renderTask?.cancel();
+    };
+  }, [isVisible, page.source, page.rotation, zoom]);
+
+  // Lazily extract Acrobat-style editable PDF text blocks only when Edit PDF Text mode is active
+  useEffect(() => {
+    if (!isVisible || activeTool !== 'edit-pdf-text' || !page.source) return;
+    let cancelled = false;
+    void extractPageTextBlocks(page.source.sourcePdfId, page.source.pageIndex).then(
+      (blocks) => {
+        if (!cancelled) setDetectedBlocks(blocks);
+      }
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [isVisible, activeTool, page.source]);
+
+  const widthPx = ptToPx(page.widthPt, zoom);
+  const heightPx = ptToPx(page.heightPt, zoom);
+
+  // Original PDF canvas dimensions in px (respecting rotation)
+  const sourceDisplayWidthPt = page.source
+    ? page.rotation === 90 || page.rotation === 270
+      ? page.source.originalHeightPt
+      : page.source.originalWidthPt
+    : 0;
+  const sourceDisplayHeightPt = page.source
+    ? page.rotation === 90 || page.rotation === 270
+      ? page.source.originalWidthPt
+      : page.source.originalHeightPt
+    : 0;
+
+  const getLocalPt = (clientX: number, clientY: number) => {
+    const rect = surfaceRef.current!.getBoundingClientRect();
+    return {
+      x: pxToPt(clientX - rect.left, zoom),
+      y: pxToPt(clientY - rect.top, zoom),
+    };
+  };
+
+  // Click or drag on the blank page surface
+  const handleSurfacePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    setActivePageId(page.id);
+
+    if (activeTool === 'select') {
+      selectElement(page.id, null);
+      return;
+    }
+
+    if (activeTool === 'edit-pdf-text') {
+      return;
+    }
+
+    const start = getLocalPt(e.clientX, e.clientY);
+
+    if (activeTool === 'text') {
+      const boxWidth = Math.min(260, Math.max(120, page.widthPt - start.x - 24));
+      const el: TextElement = {
+        id: createId('el'),
+        type: 'text',
+        x: clamp(start.x, 8, page.widthPt - 60),
+        y: clamp(start.y - textDefaults.fontSize * 0.5, 8, page.heightPt - 28),
+        width: boxWidth,
+        height: Math.max(28, textDefaults.fontSize * 1.8),
+        opacity: 1,
+        text: '',
+        fontFamily: textDefaults.fontFamily,
+        fontSize: textDefaults.fontSize,
+        bold: textDefaults.bold,
+        italic: textDefaults.italic,
+        underline: textDefaults.underline,
+        color: textDefaults.color,
+        backgroundColor: textDefaults.backgroundColor,
+        align: textDefaults.align,
+        lineHeight: 1.35,
+      };
+      addElement(page.id, el, true);
+      setActiveTool('select');
+      return;
+    }
+
+    if (activeTool === 'draw') {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      const pts = [start];
+      setDraftStroke(pts);
+
+      const onMove = (ev: PointerEvent) => {
+        const p = getLocalPt(ev.clientX, ev.clientY);
+        pts.push(p);
+        setDraftStroke([...pts]);
+      };
+
+      const onUp = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        setDraftStroke(null);
+        if (pts.length < 2) return;
+        let minX = Infinity;
+        let minY = Infinity;
+        let maxX = -Infinity;
+        let maxY = -Infinity;
+        for (const p of pts) {
+          minX = Math.min(minX, p.x);
+          minY = Math.min(minY, p.y);
+          maxX = Math.max(maxX, p.x);
+          maxY = Math.max(maxY, p.y);
+        }
+        const el: DrawingElement = {
+          id: createId('el'),
+          type: 'drawing',
+          x: minX,
+          y: minY,
+          width: Math.max(8, maxX - minX),
+          height: Math.max(8, maxY - minY),
+          opacity: 1,
+          points: pts.map((p) => ({ x: p.x - minX, y: p.y - minY })),
+          strokeColor: drawColor,
+          strokeWidth: drawWidth,
+        };
+        addElement(page.id, el);
+      };
+
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      return;
+    }
+
+    // Drag-to-draw shapes: rect, ellipse, line, highlight, whiteout
+    if (
+      activeTool === 'rect' ||
+      activeTool === 'ellipse' ||
+      activeTool === 'line' ||
+      activeTool === 'highlight' ||
+      activeTool === 'whiteout'
+    ) {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      let currentRect = { x: start.x, y: start.y, width: 1, height: 1 };
+      setDraftShape(currentRect);
+
+      const onMove = (ev: PointerEvent) => {
+        const cur = getLocalPt(ev.clientX, ev.clientY);
+        currentRect = {
+          x: Math.min(start.x, cur.x),
+          y: Math.min(start.y, cur.y),
+          width: Math.max(4, Math.abs(cur.x - start.x)),
+          height: Math.max(4, Math.abs(cur.y - start.y)),
+        };
+        setDraftShape(currentRect);
+      };
+
+      const onUp = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        setDraftShape(null);
+
+        if (currentRect.width < 6 && currentRect.height < 6) {
+          currentRect = {
+            x: start.x,
+            y: start.y,
+            width: activeTool === 'line' ? 140 : 120,
+            height: activeTool === 'highlight' ? 18 : activeTool === 'line' ? 10 : 60,
+          };
+        }
+
+        const shapeEl: ShapeElement =
+          activeTool === 'whiteout'
+            ? {
+                id: createId('el'),
+                type: 'shape',
+                shapeKind: 'whiteout',
+                ...currentRect,
+                opacity: 1,
+                fillColor: '#ffffff',
+                strokeColor: 'transparent',
+                strokeWidth: 0,
+              }
+            : activeTool === 'highlight'
+            ? {
+                id: createId('el'),
+                type: 'shape',
+                shapeKind: 'highlight',
+                ...currentRect,
+                opacity: 0.4,
+                fillColor: highlightColor,
+                strokeColor: 'transparent',
+                strokeWidth: 0,
+              }
+            : activeTool === 'line'
+            ? {
+                id: createId('el'),
+                type: 'shape',
+                shapeKind: 'line',
+                ...currentRect,
+                height: Math.max(8, currentRect.height),
+                opacity: 1,
+                fillColor: 'transparent',
+                strokeColor: '#1e293b',
+                strokeWidth: 2,
+              }
+            : {
+                id: createId('el'),
+                type: 'shape',
+                shapeKind: activeTool,
+                ...currentRect,
+                opacity: 1,
+                fillColor: 'transparent',
+                strokeColor: '#2563eb',
+                strokeWidth: 2,
+              };
+
+        addElement(page.id, shapeEl);
+        if (activeTool !== 'highlight' && activeTool !== 'whiteout') {
+          setActiveTool('select');
+        }
+      };
+
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+    }
+  };
+
+  // Drag an existing element
+  const startElementDrag = (
+    e: React.PointerEvent,
+    el: PageElement
+  ) => {
+    if (e.button !== 0 || editingElementId === el.id) return;
+    e.stopPropagation();
+    selectElement(page.id, el.id);
+
+    const startClientX = e.clientX;
+    const startClientY = e.clientY;
+    const origX = el.x;
+    const origY = el.y;
+    const stateBefore = useEditorStore.getState();
+    const snapshot = {
+      title: stateBefore.title,
+      pages: structuredClone(stateBefore.pages),
+    };
+    let moved = false;
+
+    const onMove = (ev: PointerEvent) => {
+      const dxPt = pxToPt(ev.clientX - startClientX, zoom);
+      const dyPt = pxToPt(ev.clientY - startClientY, zoom);
+      if (!moved && Math.hypot(dxPt, dyPt) > 1) {
+        moved = true;
+      }
+      if (moved) {
+        updateElement(
+          page.id,
+          el.id,
+          {
+            x: clamp(origX + dxPt, -el.width + 16, page.widthPt - 16),
+            y: clamp(origY + dyPt, -el.height + 16, page.heightPt - 16),
+          },
+          false
+        );
+      }
+    };
+
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      if (moved) {
+        commitHistorySnapshot(snapshot);
+      }
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
+  // Resize an existing element via its 8 handles
+  const startElementResize = (
+    e: React.PointerEvent,
+    el: PageElement,
+    dir: ResizeHandle
+  ) => {
+    e.stopPropagation();
+    const startClientX = e.clientX;
+    const startClientY = e.clientY;
+    const orig = { x: el.x, y: el.y, width: el.width, height: el.height };
+    const stateBefore = useEditorStore.getState();
+    const snapshot = {
+      title: stateBefore.title,
+      pages: structuredClone(stateBefore.pages),
+    };
+
+    const onMove = (ev: PointerEvent) => {
+      const dx = pxToPt(ev.clientX - startClientX, zoom);
+      const dy = pxToPt(ev.clientY - startClientY, zoom);
+      let { x, y, width, height } = orig;
+
+      if (dir.includes('e')) width = Math.max(18, orig.width + dx);
+      if (dir.includes('s')) height = Math.max(14, orig.height + dy);
+      if (dir.includes('w')) {
+        const nextW = Math.max(18, orig.width - dx);
+        x = orig.x + (orig.width - nextW);
+        width = nextW;
+      }
+      if (dir.includes('n')) {
+        const nextH = Math.max(14, orig.height - dy);
+        y = orig.y + (orig.height - nextH);
+        height = nextH;
+      }
+
+      if (el.type === 'image' && ev.shiftKey) {
+        height = width / el.aspectRatio;
+      }
+
+      updateElement(page.id, el.id, { x, y, width, height }, false);
+    };
+
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      commitHistorySnapshot(snapshot);
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
+  // Drag the bottom grip handle to change page length directly!
+  const startPageLengthResize = (e: React.PointerEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
+    setActivePageId(page.id);
+    setIsResizingLength(true);
+
+    const startClientY = e.clientY;
+    const origHeight = page.heightPt;
+    const stateBefore = useEditorStore.getState();
+    const snapshot = {
+      title: stateBefore.title,
+      pages: structuredClone(stateBefore.pages),
+    };
+
+    const onMove = (ev: PointerEvent) => {
+      const dyPt = pxToPt(ev.clientY - startClientY, zoom);
+      resizePage(page.id, page.widthPt, origHeight + dyPt, false, false);
+    };
+
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      setIsResizingLength(false);
+      commitHistorySnapshot(snapshot);
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
+  const isActivePage = activePageId === page.id;
+
+  const surfaceCursor =
+    activeTool === 'text'
+      ? 'cursor-text'
+      : activeTool === 'draw' ||
+        activeTool === 'rect' ||
+        activeTool === 'ellipse' ||
+        activeTool === 'line' ||
+        activeTool === 'highlight' ||
+        activeTool === 'whiteout'
+      ? 'cursor-crosshair'
+      : 'cursor-default';
+
+  return (
+    <div ref={wrapperRef} className="flex flex-col items-center">
+      {/* Page header strip */}
+      <div
+        className="flex items-center justify-between text-[11px] text-slate-500 mb-1.5 px-1"
+        style={{ width: widthPx }}
+      >
+        <span className={isActivePage ? 'font-semibold text-blue-700' : ''}>
+          Page {pageNumber}
+          {page.source ? ' • PDF' : ' • Document'}
+        </span>
+        <span>
+          {formatUnitValue(page.widthPt, unit)} × {formatUnitValue(page.heightPt, unit)}
+        </span>
+      </div>
+
+      {/* Main Page Surface */}
+      <div
+        ref={surfaceRef}
+        onPointerDown={handleSurfacePointerDown}
+        className={`relative overflow-hidden page-shadow transition-shadow ${surfaceCursor} ${
+          isActivePage ? 'ring-2 ring-blue-500/70' : 'ring-1 ring-slate-300/80'
+        }`}
+        style={{
+          width: widthPx,
+          height: heightPx,
+          backgroundColor: page.backgroundColor,
+        }}
+      >
+        {/* Imported PDF Base Canvas (anchored top-left so extending height adds space below) */}
+        {page.source && isVisible && (
+          <canvas
+            ref={canvasRef}
+            className="absolute top-0 left-0 pointer-events-none"
+            style={{
+              width: ptToPx(sourceDisplayWidthPt, zoom),
+              height: ptToPx(sourceDisplayHeightPt, zoom),
+            }}
+          />
+        )}
+
+        {/* Word-style Page Margin Guides */}
+        {showMargins && (
+          <div
+            className="absolute pointer-events-none border border-dashed border-sky-400/40"
+            style={{
+              top: ptToPx(page.margins.top, zoom),
+              right: ptToPx(page.margins.right, zoom),
+              bottom: ptToPx(page.margins.bottom, zoom),
+              left: ptToPx(page.margins.left, zoom),
+            }}
+          />
+        )}
+
+        {/* Acrobat-style Detected PDF Text Blocks (in Edit PDF Text mode) */}
+        {activeTool === 'edit-pdf-text' && page.source && (
+          <div className="absolute inset-0 z-10">
+            {detectedBlocks
+              .filter((b) => !page.replacedBlockIds.includes(b.id))
+              .map((block) => (
+                <button
+                  key={block.id}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    replacePdfTextBlock(page.id, block);
+                  }}
+                  title={`Click to edit: "${block.text}"`}
+                  className="absolute border border-dashed border-blue-500/70 bg-blue-500/5 hover:bg-blue-500/20 hover:border-blue-600 transition-colors cursor-text rounded-[2px]"
+                  style={{
+                    left: ptToPx(block.x, zoom),
+                    top: ptToPx(block.y, zoom),
+                    width: ptToPx(block.width, zoom),
+                    height: ptToPx(block.height, zoom),
+                  }}
+                />
+              ))}
+          </div>
+        )}
+
+        {/* Interactive User Elements Layer */}
+        {page.elements.map((el) => {
+          const isSelected = selectedElementId === el.id;
+          const isEditing = editingElementId === el.id;
+
+          return (
+            <div
+              key={el.id}
+              onPointerDown={(e) => startElementDrag(e, el)}
+              onDoubleClick={(e) => {
+                e.stopPropagation();
+                if (el.type === 'text') {
+                  selectElement(page.id, el.id);
+                  setEditingElementId(el.id);
+                }
+              }}
+              className={`absolute group ${
+                isSelected ? 'z-20' : 'z-10'
+              } ${isEditing ? 'cursor-text' : 'cursor-move'}`}
+              style={{
+                left: ptToPx(el.x, zoom),
+                top: ptToPx(el.y, zoom),
+                width: ptToPx(el.width, zoom),
+                height: ptToPx(el.height, zoom),
+                opacity: el.opacity,
+              }}
+            >
+              {/* Selection outline */}
+              <div
+                className={`absolute -inset-[1px] pointer-events-none rounded-[2px] ${
+                  isSelected
+                    ? 'ring-2 ring-blue-500'
+                    : 'group-hover:ring-1 group-hover:ring-blue-400/60'
+                }`}
+              />
+
+              {/* Render by element type */}
+              {el.type === 'text' && (
+                <div
+                  className="w-full h-full overflow-hidden"
+                  style={{
+                    backgroundColor: el.backgroundColor,
+                    padding: el.isPdfReplacement
+                      ? `${ptToPx(1, zoom)}px`
+                      : `${ptToPx(4, zoom)}px`,
+                    fontFamily: cssFontFamily(el.fontFamily),
+                    fontSize: ptToPx(el.fontSize, zoom),
+                    fontWeight: el.bold ? 700 : 400,
+                    fontStyle: el.italic ? 'italic' : 'normal',
+                    textDecoration: el.underline ? 'underline' : 'none',
+                    color: el.color,
+                    textAlign: el.align,
+                    lineHeight: el.lineHeight,
+                  }}
+                >
+                  {isEditing ? (
+                    <textarea
+                      autoFocus
+                      value={el.text}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const scrollH = pxToPt(e.target.scrollHeight, zoom) + 8;
+                        updateElement(page.id, el.id, {
+                          text: val,
+                          height: Math.max(el.height, scrollH),
+                        });
+                      }}
+                      onBlur={() => setEditingElementId(null)}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      placeholder="Type text…"
+                      className="w-full h-full resize-none bg-transparent outline-none select-text"
+                      style={{
+                        font: 'inherit',
+                        color: 'inherit',
+                        textAlign: 'inherit',
+                        lineHeight: 'inherit',
+                        textDecoration: 'inherit',
+                      }}
+                    />
+                  ) : (
+                    <div className="w-full h-full whitespace-pre-wrap break-words select-none">
+                      {el.text || (
+                        <span className="text-slate-400 italic">Double-click to type</span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {el.type === 'image' && (
+                <img
+                  src={el.dataUrl}
+                  alt="Inserted graphic"
+                  draggable={false}
+                  className="w-full h-full object-fill pointer-events-none select-none"
+                />
+              )}
+
+              {el.type === 'shape' && (
+                <div className="w-full h-full pointer-events-none">
+                  {el.shapeKind === 'line' ? (
+                    <svg className="w-full h-full overflow-visible">
+                      <line
+                        x1="0"
+                        y1="50%"
+                        x2="100%"
+                        y2="50%"
+                        stroke={el.strokeColor}
+                        strokeWidth={Math.max(1, ptToPx(el.strokeWidth, zoom))}
+                      />
+                    </svg>
+                  ) : el.shapeKind === 'ellipse' ? (
+                    <div
+                      className="w-full h-full rounded-full"
+                      style={{
+                        backgroundColor: el.fillColor,
+                        border:
+                          el.strokeColor !== 'transparent' && el.strokeWidth > 0
+                            ? `${ptToPx(el.strokeWidth, zoom)}px solid ${el.strokeColor}`
+                            : 'none',
+                      }}
+                    />
+                  ) : (
+                    <div
+                      className="w-full h-full"
+                      style={{
+                        backgroundColor: el.fillColor,
+                        border:
+                          el.strokeColor !== 'transparent' && el.strokeWidth > 0
+                            ? `${ptToPx(el.strokeWidth, zoom)}px solid ${el.strokeColor}`
+                            : 'none',
+                      }}
+                    />
+                  )}
+                </div>
+              )}
+
+              {el.type === 'drawing' && (
+                <svg
+                  className="w-full h-full overflow-visible pointer-events-none"
+                  viewBox={`0 0 ${Math.max(1, el.width)} ${Math.max(1, el.height)}`}
+                  preserveAspectRatio="none"
+                >
+                  <polyline
+                    fill="none"
+                    stroke={el.strokeColor}
+                    strokeWidth={el.strokeWidth}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    points={el.points.map((p) => `${p.x},${p.y}`).join(' ')}
+                  />
+                </svg>
+              )}
+
+              {/* 8 Resize Handles when selected */}
+              {isSelected &&
+                !isEditing &&
+                RESIZE_HANDLES.map((h) => (
+                  <div
+                    key={h.dir}
+                    onPointerDown={(e) => startElementResize(e, el, h.dir)}
+                    className="absolute w-2.5 h-2.5 bg-white border-2 border-blue-600 rounded-xs z-30"
+                    style={{ ...h.style, cursor: h.cursor }}
+                  />
+                ))}
+            </div>
+          );
+        })}
+
+        {/* Draft shape rubberband while drawing */}
+        {draftShape && (
+          <div
+            className="absolute pointer-events-none border-2 border-dashed border-blue-500 bg-blue-500/10 z-30"
+            style={{
+              left: ptToPx(draftShape.x, zoom),
+              top: ptToPx(draftShape.y, zoom),
+              width: ptToPx(draftShape.width, zoom),
+              height: ptToPx(draftShape.height, zoom),
+              borderRadius: activeTool === 'ellipse' ? '9999px' : '2px',
+            }}
+          />
+        )}
+
+        {/* Draft freehand stroke while drawing */}
+        {draftStroke && draftStroke.length > 1 && (
+          <svg
+            className="absolute inset-0 w-full h-full pointer-events-none z-30"
+            viewBox={`0 0 ${page.widthPt} ${page.heightPt}`}
+          >
+            <polyline
+              fill="none"
+              stroke={drawColor}
+              strokeWidth={drawWidth}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              points={draftStroke.map((p) => `${p.x},${p.y}`).join(' ')}
+            />
+          </svg>
+        )}
+      </div>
+
+      {/* Direct Canvas Page-Length Resize Handle */}
+      <div
+        onPointerDown={startPageLengthResize}
+        title="Drag vertically to make this page longer or shorter"
+        className={`mt-1.5 px-3 py-1 rounded-full flex items-center gap-1.5 text-[11px] font-medium cursor-ns-resize select-none transition-all ${
+          isResizingLength
+            ? 'bg-blue-600 text-white shadow-md scale-105'
+            : 'bg-white/90 hover:bg-blue-50 text-slate-500 hover:text-blue-700 border border-slate-200 hover:border-blue-300 shadow-xs'
+        }`}
+      >
+        <GripHorizontal className="w-3.5 h-3.5" />
+        <span>
+          {isResizingLength
+            ? `Length: ${formatUnitValue(page.heightPt, unit)}`
+            : 'Drag to change page length'}
+        </span>
+      </div>
+    </div>
+  );
+};
