@@ -1,4 +1,5 @@
 import type { FontFamilyKey, Unit } from '../types/editor';
+import { FONT_OPTION_MAP } from './fonts';
 
 /** Screen pixels per PDF point at 100% zoom (96 DPI / 72 PT = 1.3333...) */
 export const PT_TO_PX = 96 / 72;
@@ -76,19 +77,8 @@ export function cssFontFamily(
   originalFontName?: string,
   originalCssFont?: string
 ): string {
-  let fallback: string;
-  switch (key) {
-    case 'times':
-      fallback = 'Georgia, "Times New Roman", Times, serif';
-      break;
-    case 'courier':
-      fallback = '"Courier New", Courier, monospace';
-      break;
-    case 'helvetica':
-    default:
-      fallback = 'Arial, "Segoe UI", Inter, Helvetica, sans-serif';
-      break;
-  }
+  const fallback =
+    FONT_OPTION_MAP[key]?.cssStack ?? 'Arial, Helvetica, "Segoe UI", sans-serif';
 
   const parts: string[] = [];
   if (originalFontName && originalFontName.trim()) {

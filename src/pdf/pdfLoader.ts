@@ -28,6 +28,29 @@ export function getSourcePdfProxy(sourcePdfId: string): PDFDocumentProxy | undef
 }
 
 /**
+ * Re-hydrate a saved source PDF binary (e.g. from IndexedDB Auto-Save) back into the worker store.
+ */
+export async function hydrateSourcePdfBytes(
+  sourcePdfId: string,
+  bytes: Uint8Array,
+  name = 'restored.pdf'
+): Promise<void> {
+  if (sourceStore.has(sourcePdfId)) return;
+  const workerCopy = bytes.slice();
+  const proxy = await pdfjsLib.getDocument({
+    data: workerCopy,
+    useSystemFonts: true,
+    isEvalSupported: false,
+  }).promise;
+  sourceStore.set(sourcePdfId, {
+    id: sourcePdfId,
+    name,
+    bytes,
+    proxy,
+  });
+}
+
+/**
  * Load an existing PDF file into the worker-backed store and return PageModels.
  */
 export async function loadPdfFile(

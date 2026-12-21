@@ -8,6 +8,7 @@ import {
   unitToPt,
 } from '../utils/units';
 import { exportDocumentToPdf } from '../pdf/pdfExporter';
+import { FONT_OPTIONS, getPdfBaseFont } from '../utils/fonts';
 import {
   detectTextDirection,
   isListMarkerText,
@@ -245,5 +246,70 @@ describe('PDF Exporter', () => {
     const { width, height } = parsed.getPage(0).getSize();
     expect(width).toBeCloseTo(600, 1);
     expect(height).toBeCloseTo(1150, 1);
+  });
+
+  it('exports tables, watermarks, page numbers, and resolves 23-font catalog cleanly', async () => {
+    expect(FONT_OPTIONS.length).toBeGreaterThanOrEqual(20);
+    expect(getPdfBaseFont('david')).toBe('times');
+    expect(getPdfBaseFont('jetbrains-mono')).toBe('courier');
+    expect(cssFontFamily('heebo')).toContain('Heebo');
+
+    const pages: PageModel[] = [
+      {
+        id: 'p_tbl',
+        widthPt: 595.28,
+        heightPt: 841.89,
+        originalWidthPt: 595.28,
+        originalHeightPt: 841.89,
+        rotation: 0,
+        backgroundColor: '#ffffff',
+        margins: { top: 54, right: 54, bottom: 54, left: 54 },
+        replacedBlockIds: [],
+        elements: [
+          {
+            id: 'tbl1',
+            type: 'table',
+            x: 54,
+            y: 120,
+            width: 440,
+            height: 90,
+            opacity: 1,
+            rows: 3,
+            cols: 2,
+            cells: [
+              ['Item', 'Price'],
+              ['Design', '$100'],
+              ['Review', '$50'],
+            ],
+            headerRow: true,
+            headerBgColor: '#eff6ff',
+            borderColor: '#cbd5e1',
+            fontSize: 11,
+            fontFamily: 'inter',
+            textColor: '#0f172a',
+          },
+        ],
+      },
+    ];
+
+    const bytes = await exportDocumentToPdf('Table & Watermark PDF', pages, {
+      watermark: {
+        enabled: true,
+        text: 'DRAFT',
+        color: '#64748b',
+        opacity: 0.2,
+        fontSize: 60,
+      },
+      pageNumbers: {
+        enabled: true,
+        format: 'page-of-total',
+        position: 'bottom-center',
+        fontSize: 10,
+        color: '#475569',
+      },
+    });
+    expect(bytes.byteLength).toBeGreaterThan(700);
+    const parsed = await PDFDocument.load(bytes);
+    expect(parsed.getPageCount()).toBe(1);
   });
 });

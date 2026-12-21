@@ -6,13 +6,20 @@ import {
   Keyboard,
   Layers,
   Loader2,
+  Printer,
   Redo2,
+  Search,
   SlidersHorizontal,
   Undo2,
   FileText,
 } from 'lucide-react';
 import { useEditorStore } from '../store/useEditorStore';
-import { exportCurrentDocument, openPdfFile } from '../utils/fileActions';
+import {
+  exportCurrentDocument,
+  openPdfFile,
+  printCurrentDocument,
+} from '../utils/fileActions';
+import { t } from '../utils/i18n';
 
 export const TopBar: React.FC = () => {
   const title = useEditorStore((s) => s.title);
@@ -26,6 +33,9 @@ export const TopBar: React.FC = () => {
   const isLoadingPdf = useEditorStore((s) => s.isLoadingPdf);
   const setOptionsOpen = useEditorStore((s) => s.setOptionsOpen);
   const setShortcutsOpen = useEditorStore((s) => s.setShortcutsOpen);
+  const setFindBarOpen = useEditorStore((s) => s.setFindBarOpen);
+  const findBarOpen = useEditorStore((s) => s.findBarOpen);
+  const lang = useEditorStore((s) => s.uiPrefs.language);
   const uiScale = useEditorStore((s) => s.uiPrefs.uiScale);
   const alwaysShowLabels = useEditorStore((s) => s.uiPrefs.alwaysShowLabels);
 
@@ -67,7 +77,7 @@ export const TopBar: React.FC = () => {
         {isLoadingPdf && (
           <span className="inline-flex items-center gap-1.5 text-xs text-blue-300">
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            Loading PDF…
+            {t(lang, 'loadingPdf')}
           </span>
         )}
       </div>
@@ -81,7 +91,9 @@ export const TopBar: React.FC = () => {
           className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800 rounded-md transition-colors cursor-pointer"
         >
           <FilePlus2 className="w-3.5 h-3.5 shrink-0" />
-          <span className={alwaysShowLabels ? 'inline' : 'hidden md:inline'}>New</span>
+          <span className={alwaysShowLabels ? 'inline' : 'hidden md:inline'}>
+            {t(lang, 'newDoc')}
+          </span>
         </button>
 
         <button
@@ -91,7 +103,9 @@ export const TopBar: React.FC = () => {
           className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800 rounded-md transition-colors cursor-pointer"
         >
           <FolderOpen className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-          <span className={alwaysShowLabels ? 'inline' : 'hidden sm:inline'}>Open</span>
+          <span className={alwaysShowLabels ? 'inline' : 'hidden sm:inline'}>
+            {t(lang, 'openPdf')}
+          </span>
         </button>
 
         <button
@@ -101,7 +115,9 @@ export const TopBar: React.FC = () => {
           className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800 rounded-md transition-colors cursor-pointer"
         >
           <Layers className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-          <span className={alwaysShowLabels ? 'inline' : 'hidden lg:inline'}>Merge</span>
+          <span className={alwaysShowLabels ? 'inline' : 'hidden lg:inline'}>
+            {t(lang, 'mergePdf')}
+          </span>
         </button>
 
         <div className="h-4 w-px bg-slate-700 mx-0.5" />
@@ -114,7 +130,7 @@ export const TopBar: React.FC = () => {
           className="inline-flex items-center gap-1 px-1.5 py-1.5 rounded-md text-xs font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-35 disabled:hover:bg-transparent transition-colors cursor-pointer disabled:cursor-default"
         >
           <Undo2 className="w-4 h-4 shrink-0" />
-          {alwaysShowLabels && <span>Undo</span>}
+          {alwaysShowLabels && <span>{t(lang, 'undo')}</span>}
         </button>
         <button
           type="button"
@@ -124,7 +140,34 @@ export const TopBar: React.FC = () => {
           className="inline-flex items-center gap-1 px-1.5 py-1.5 rounded-md text-xs font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-35 disabled:hover:bg-transparent transition-colors cursor-pointer disabled:cursor-default"
         >
           <Redo2 className="w-4 h-4 shrink-0" />
-          {alwaysShowLabels && <span>Redo</span>}
+          {alwaysShowLabels && <span>{t(lang, 'redo')}</span>}
+        </button>
+
+        <div className="h-4 w-px bg-slate-700 mx-0.5" />
+
+        <button
+          type="button"
+          onClick={() => setFindBarOpen(!findBarOpen)}
+          title="Find & Replace (Ctrl+F)"
+          className={`inline-flex items-center gap-1 px-1.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+            findBarOpen
+              ? 'bg-blue-600 text-white'
+              : 'text-slate-200 hover:bg-slate-800'
+          }`}
+        >
+          <Search className="w-3.5 h-3.5 shrink-0" />
+          {alwaysShowLabels && <span>{t(lang, 'find')}</span>}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => void printCurrentDocument()}
+          disabled={isExporting}
+          title="Print PDF (Ctrl+P)"
+          className="inline-flex items-center gap-1 px-1.5 py-1.5 rounded-md text-xs font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-35 transition-colors cursor-pointer"
+        >
+          <Printer className="w-3.5 h-3.5 shrink-0" />
+          {alwaysShowLabels && <span>{t(lang, 'print')}</span>}
         </button>
       </div>
 
@@ -138,7 +181,7 @@ export const TopBar: React.FC = () => {
         >
           <Keyboard className="w-3.5 h-3.5 text-amber-300 shrink-0" />
           <span className={alwaysShowLabels ? 'inline' : 'hidden xl:inline'}>
-            Shortcuts
+            {t(lang, 'shortcuts')}
           </span>
         </button>
 
@@ -149,7 +192,7 @@ export const TopBar: React.FC = () => {
           className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-medium border border-slate-700 transition-colors cursor-pointer"
         >
           <SlidersHorizontal className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-          <span>Options</span>
+          <span>{t(lang, 'options')}</span>
           {uiScale !== 100 && (
             <span className="text-[10px] px-1 rounded bg-slate-700 text-sky-300">
               {uiScale}%
@@ -168,7 +211,7 @@ export const TopBar: React.FC = () => {
           ) : (
             <Download className="w-3.5 h-3.5 shrink-0" />
           )}
-          <span>{isExporting ? 'Exporting…' : 'Save PDF'}</span>
+          <span>{isExporting ? t(lang, 'exporting') : t(lang, 'savePdf')}</span>
         </button>
       </div>
 

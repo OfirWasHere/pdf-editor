@@ -6,6 +6,7 @@ import {
   createImageElementFromFile,
   exportCurrentDocument,
   openPdfFile,
+  printCurrentDocument,
 } from '../utils/fileActions';
 import { applyInlineCommandToActiveSelection } from '../utils/richText';
 import { PT_TO_PX } from '../utils/units';
@@ -64,6 +65,18 @@ export const CanvasWorkspace: React.FC<CanvasWorkspaceProps> = ({
         return;
       }
 
+      if (mod && key === 'p') {
+        e.preventDefault();
+        void printCurrentDocument();
+        return;
+      }
+
+      if (mod && key === 'f') {
+        e.preventDefault();
+        state.setFindBarOpen(true);
+        return;
+      }
+
       if (mod && e.key === '/') {
         e.preventDefault();
         state.setShortcutsOpen(!state.shortcutsOpen);
@@ -71,6 +84,18 @@ export const CanvasWorkspace: React.FC<CanvasWorkspaceProps> = ({
       }
 
       if (e.key === 'Escape') {
+        if (state.findBarOpen) {
+          state.setFindBarOpen(false);
+          return;
+        }
+        if (state.signatureModalOpen) {
+          state.setSignatureModalOpen(false);
+          return;
+        }
+        if (state.pageToolsModalOpen) {
+          state.setPageToolsModalOpen(false);
+          return;
+        }
         if (state.shortcutsOpen) {
           state.setShortcutsOpen(false);
           return;
@@ -390,6 +415,7 @@ export const CanvasWorkspace: React.FC<CanvasWorkspaceProps> = ({
   return (
     <main
       ref={scrollContainerRef}
+      dir="ltr"
       onDragEnter={handleDragEnter}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}

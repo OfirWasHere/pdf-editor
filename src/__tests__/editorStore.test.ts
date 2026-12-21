@@ -199,6 +199,7 @@ describe('useEditorStore', () => {
     senior.resetAllSettings();
     const resetState = useEditorStore.getState();
     expect(resetState.uiPrefs).toEqual({
+      language: 'en',
       theme: 'light',
       uiScale: 100,
       highContrast: false,
@@ -208,5 +209,37 @@ describe('useEditorStore', () => {
     expect(resetState.unit).toBe('px');
     expect(resetState.showInspector).toBe(true);
     expect(resetState.textDefaults.fontSize).toBe(12);
+  });
+
+  it('inserts and resizes tables, inserts quick stamps, and updates watermark & page numbers', () => {
+    const s = useEditorStore.getState();
+    s.insertTable(2, 3);
+    const tblId = useEditorStore.getState().selectedElementId!;
+    const pageId = useEditorStore.getState().pages[0].id;
+    useEditorStore.getState().updateTableCell(pageId, tblId, 1, 2, '42');
+    useEditorStore.getState().resizeTableGrid(pageId, tblId, 4, 2);
+
+    const tbl = useEditorStore.getState().pages[0].elements.find((e) => e.id === tblId);
+    expect(tbl?.type).toBe('table');
+    if (tbl?.type === 'table') {
+      expect(tbl.rows).toBe(4);
+      expect(tbl.cols).toBe(2);
+      expect(tbl.cells).toHaveLength(4);
+      expect(tbl.cells[0]).toHaveLength(2);
+    }
+
+    useEditorStore.getState().insertQuickStamp('check');
+    const stamp = useEditorStore.getState().pages[0].elements.find(
+      (e) => e.id === useEditorStore.getState().selectedElementId
+    );
+    expect(stamp?.type).toBe('text');
+    if (stamp?.type === 'text') {
+      expect(stamp.text).toBe('✓');
+    }
+
+    useEditorStore.getState().updateWatermark({ enabled: true, text: 'CONFIDENTIAL' });
+    useEditorStore.getState().updatePageNumbers({ enabled: true, format: 'hebrew' });
+    expect(useEditorStore.getState().watermark.enabled).toBe(true);
+    expect(useEditorStore.getState().pageNumbers.format).toBe('hebrew');
   });
 });

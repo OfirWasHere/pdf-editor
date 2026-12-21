@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useEditorStore } from '../store/useEditorStore';
 import { formatUnitValue, ptToUnit, unitToPt } from '../utils/units';
+import { FONT_OPTIONS, ensureFontKeyLoaded } from '../utils/fonts';
 import type { FontFamilyKey, Unit } from '../types/editor';
 
 export const InspectorPanel: React.FC = () => {
@@ -20,6 +21,7 @@ export const InspectorPanel: React.FC = () => {
   const setUnit = useEditorStore((s) => s.setUnit);
 
   const updateElement = useEditorStore((s) => s.updateElement);
+  const resizeTableGrid = useEditorStore((s) => s.resizeTableGrid);
   const deleteSelectedElement = useEditorStore((s) => s.deleteSelectedElement);
   const duplicateSelectedElement = useEditorStore((s) => s.duplicateSelectedElement);
   const reorderElementZ = useEditorStore((s) => s.reorderElementZ);
@@ -339,27 +341,51 @@ export const InspectorPanel: React.FC = () => {
             </div>
           </section>
 
-          {/* Opacity */}
-          <section className="space-y-1">
-            <div className="flex items-center justify-between">
-              <span className="font-semibold text-slate-800">Opacity</span>
-              <span className="text-slate-500">{Math.round(selectedEl.opacity * 100)}%</span>
+          {/* Opacity & Rotation */}
+          <section className="space-y-2">
+            <div className="space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-slate-800">Opacity</span>
+                <span className="text-slate-500">{Math.round(selectedEl.opacity * 100)}%</span>
+              </div>
+              <input
+                type="range"
+                min={10}
+                max={100}
+                value={Math.round(selectedEl.opacity * 100)}
+                onChange={(e) =>
+                  updateElement(
+                    activePage.id,
+                    selectedEl.id,
+                    { opacity: Number(e.target.value) / 100 },
+                    false
+                  )
+                }
+                className="w-full accent-blue-600"
+              />
             </div>
-            <input
-              type="range"
-              min={10}
-              max={100}
-              value={Math.round(selectedEl.opacity * 100)}
-              onChange={(e) =>
-                updateElement(
-                  activePage.id,
-                  selectedEl.id,
-                  { opacity: Number(e.target.value) / 100 },
-                  false
-                )
-              }
-              className="w-full accent-blue-600"
-            />
+
+            {selectedEl.type !== 'table' && (
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-slate-800">Rotation (°)</span>
+                <input
+                  type="number"
+                  min={-180}
+                  max={180}
+                  step={5}
+                  value={Math.round(selectedEl.rotation ?? 0)}
+                  onChange={(e) =>
+                    updateElement(
+                      activePage.id,
+                      selectedEl.id,
+                      { rotation: Number(e.target.value) || 0 },
+                      true
+                    )
+                  }
+                  className="w-20 h-7 px-2 border border-slate-200 rounded-md text-slate-900"
+                />
+              </div>
+            )}
           </section>
 
           {/* Type-specific properties */}
@@ -378,11 +404,13 @@ export const InspectorPanel: React.FC = () => {
                 onChange={(e) => {
                   const val = e.target.value;
                   if (val === '__original__') return;
+                  const fk = val as FontFamilyKey;
+                  ensureFontKeyLoaded(fk);
                   updateElement(
                     activePage.id,
                     selectedEl.id,
                     {
-                      fontFamily: val as FontFamilyKey,
+                      fontFamily: fk,
                       originalFontName: undefined,
                       originalCssFont: undefined,
                       styleModified: true,
@@ -397,9 +425,11 @@ export const InspectorPanel: React.FC = () => {
                     Original ({selectedEl.originalFontName})
                   </option>
                 )}
-                <option value="helvetica">Sans (Helvetica)</option>
-                <option value="times">Serif (Times)</option>
-                <option value="courier">Mono (Courier)</option>
+                {FONT_OPTIONS.map((f) => (
+                  <option key={f.key} value={f.key}>
+                    {f.label}
+                  </option>
+                ))}
               </select>
 
               <div className="grid grid-cols-2 gap-2">
@@ -602,6 +632,100 @@ export const InspectorPanel: React.FC = () => {
                       )
                     }
                     className="w-14 h-7 px-2 border border-slate-200 rounded-md"
+                  />
+                </label>
+              </div>
+            </section>
+          )}
+
+          {selectedEl.type === 'table' && (
+            <section className="space-y-2.5 pt-2 border-t border-slate-100">
+              <h3 className="font-semibold text-slate-800">Table Layout</h3>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="space-y-0.5">
+                  <span className="text-[11px] text-slate-500">Rows</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={20}
+                    value={selectedEl.rows}
+                    onChange={(e) =>
+                      resizeTableGrid(
+                        activePage.id,
+                        selectedEl.id,
+                        Number(e.target.value) || 1,
+                        selectedEl.cols
+                      )
+                    }
+                    className="w-full h-7 px-2 border border-slate-200 rounded-md"
+                  />
+                </label>
+                <label className="space-y-0.5">
+                  <span className="text-[11px] text-slate-500">Columns</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={10}
+                    value={selectedEl.cols}
+                    onChange={(e) =>
+                      resizeTableGrid(
+                        activePage.id,
+                        selectedEl.id,
+                        selectedEl.rows,
+                        Number(e.target.value) || 1
+                      )
+                    }
+                    className="w-full h-7 px-2 border border-slate-200 rounded-md"
+                  />
+                </label>
+              </div>
+              <label className="flex items-center justify-between cursor-pointer">
+                <span className="text-slate-600">Header Row</span>
+                <input
+                  type="checkbox"
+                  checked={selectedEl.headerRow}
+                  onChange={(e) =>
+                    updateElement(
+                      activePage.id,
+                      selectedEl.id,
+                      { headerRow: e.target.checked },
+                      true
+                    )
+                  }
+                  className="accent-blue-600"
+                />
+              </label>
+              <div className="flex items-center justify-between">
+                <label className="flex items-center gap-1.5 cursor-pointer">
+                  <span className="text-slate-600">Header</span>
+                  <input
+                    type="color"
+                    value={selectedEl.headerBgColor}
+                    onChange={(e) =>
+                      updateElement(
+                        activePage.id,
+                        selectedEl.id,
+                        { headerBgColor: e.target.value },
+                        true
+                      )
+                    }
+                    className="w-6 h-6 rounded border border-slate-200 cursor-pointer"
+                  />
+                </label>
+                <label className="flex items-center gap-1.5 cursor-pointer">
+                  <span className="text-slate-600">Border</span>
+                  <input
+                    type="color"
+                    value={selectedEl.borderColor}
+                    onChange={(e) =>
+                      updateElement(
+                        activePage.id,
+                        selectedEl.id,
+                        { borderColor: e.target.value },
+                        true
+                      )
+                    }
+                    className="w-6 h-6 rounded border border-slate-200 cursor-pointer"
                   />
                 </label>
               </div>

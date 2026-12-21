@@ -4,18 +4,23 @@ import {
   type DetectedTextBlock,
   type DocumentSnapshot,
   type FontFamilyKey,
+  type Language,
   type PageElement,
   type PageMargins,
   type PageModel,
+  type PageNumberSettings,
   type RibbonTab,
+  type TableElement,
   type TextAlign,
   type TextElement,
   type ToastMessage,
   type ToolMode,
   type UiPreferences,
   type Unit,
+  type WatermarkSettings,
 } from '../types/editor';
 import { clamp, createId } from '../utils/units';
+import { ensureFontKeyLoaded } from '../utils/fonts';
 import { ensureWebFontLoaded } from '../utils/webFonts';
 import { clearUnusedSources } from '../pdf/pdfLoader';
 
@@ -23,11 +28,28 @@ const MAX_HISTORY = 60;
 const UI_PREFS_STORAGE_KEY = 'pdf-studio-ui-prefs-v1';
 
 export const DEFAULT_UI_PREFS: UiPreferences = {
+  language: 'en',
   theme: 'light',
   uiScale: 100,
   highContrast: false,
   boldUiText: false,
   alwaysShowLabels: false,
+};
+
+export const DEFAULT_WATERMARK: WatermarkSettings = {
+  enabled: false,
+  text: 'DRAFT',
+  color: '#64748b',
+  opacity: 0.16,
+  fontSize: 64,
+};
+
+export const DEFAULT_PAGE_NUMBERS: PageNumberSettings = {
+  enabled: false,
+  format: 'page-of-total',
+  position: 'bottom-center',
+  fontSize: 10,
+  color: '#475569',
 };
 
 const DEFAULT_TEXT_DEFAULTS: TextDefaults = {
@@ -50,6 +72,7 @@ function loadUiPrefs(): UiPreferences {
     if (!raw) return { ...DEFAULT_UI_PREFS };
     const parsed = JSON.parse(raw) as Partial<UiPreferences>;
     return {
+      language: (parsed.language === 'he' ? 'he' : 'en') as Language,
       theme: parsed.theme === 'dark' ? 'dark' : 'light',
       uiScale: clamp(Number(parsed.uiScale) || 100, 80, 160),
       highContrast: Boolean(parsed.highContrast),
@@ -168,6 +191,16 @@ interface EditorState {
   uiPrefs: UiPreferences;
   optionsOpen: boolean;
   shortcutsOpen: boolean;
+  signatureModalOpen: boolean;
+  pageToolsModalOpen: boolean;
+  findBarOpen: boolean;
+  searchQuery: string;
+  activeSearchHighlight: { pageId: string; x: number; y: number; width: number; height: number } | null;
+
+  watermark: WatermarkSettings;
+  pageNumbers: PageNumberSettings;
+  lastSavedAt: number | null;
+  hasRestorableSession: boolean;
 
   textDefaults: TextDefaults;
   drawColor: string;
@@ -200,6 +233,27 @@ interface EditorState {
   toggleInspector: () => void;
   setOptionsOpen: (open: boolean) => void;
   setShortcutsOpen: (open: boolean) => void;
+  setSignatureModalOpen: (open: boolean) => void;
+  setPageToolsModalOpen: (open: boolean) => void;
+  setFindBarOpen: (open: boolean) => void;
+  setSearchQuery: (q: string) => void;
+  setActiveSearchHighlight: (
+    h: { pageId: string; x: number; y: number; width: number; height: number } | null
+  ) => void;
+  updateWatermark: (patch: Partial<WatermarkSettings>) => void;
+  updatePageNumbers: (patch: Partial<PageNumberSettings>) => void;
+  setLastSavedAt: (ts: number | null) => void;
+  setHasRestorableSession: (v: boolean) => void;
+  applyRestoredSession: (
+    title: string,
+    pages: PageModel[],
+    watermark?: WatermarkSettings,
+    pageNumbers?: PageNumberSettings
+  ) => void;
+  insertQuickStamp: (kind: 'check' | 'cross' | 'date' | 'checkbox') => void;
+  insertTable: (rows?: number, cols?: number) => void;
+  updateTableCell: (pageId: string, elementId: string, row: number, col: number, value: string) => void;
+  resizeTableGrid: (pageId: string, elementId: string, rows: number, cols: number) => void;
   updateUiPrefs: (patch: Partial<UiPreferences>) => void;
   applySeniorMode: () => void;
   resetUiPrefs: () => void;
@@ -301,6 +355,16 @@ export const useEditorStore = create<EditorState>((set, get) => {
     uiPrefs: loadUiPrefs(),
     optionsOpen: false,
     shortcutsOpen: false,
+    signatureModalOpen: false,
+    pageToolsModalOpen: false,
+    findBarOpen: false,
+    searchQuery: '',
+    activeSearchHighlight: null,
+
+    watermark: { ...DEFAULT_WATERMARK },
+    pageNumbers: { ...DEFAULT_PAGE_NUMBERS },
+    lastSavedAt: null,
+    hasRestorableSession: false,
 
     textDefaults: {
       fontFamily: 'helvetica',
@@ -425,6 +489,173 @@ export const useEditorStore = create<EditorState>((set, get) => {
 
     setOptionsOpen: (optionsOpen) => set({ optionsOpen }),
     setShortcutsOpen: (shortcutsOpen) => set({ shortcutsOpen }),
+    setSignatureModalOpen: (signatureModalOpen) => set({ signatureModalOpen }),
+    setPageToolsModalOpen: (pageToolsModalOpen) => set({ pageToolsModalOpen }),
+    setFindBarOpen: (findBarOpen) =>
+      set((s) => ({
+        findBarOpen,
+        activeSearchHighlight: findBarOpen ? s.activeSearchHighlight : null,
+      })),
+    setSearchQuery: (searchQuery) => set({ searchQuery }),
+    setActiveSearchHighlight: (activeSearchHighlight) => set({ activeSearchHighlight }),
+    updateWatermark: (patch) =>
+      set((s) => ({ watermark: { ...s.watermark, ...patch } })),
+    updatePageNumbers: (patch) =>
+      set((s) => ({ pageNumbers: { ...s.pageNumbers, ...patch } })),
+    setLastSavedAt: (lastSavedAt) => set({ lastSavedAt }),
+    setHasRestorableSession: (hasRestorableSession) => set({ hasRestorableSession }),
+    applyRestoredSession: (title, pages, watermark, pageNumbers) =>
+      set((state) => {
+        if (pages.length === 0) return state;
+        return {
+          ...pushHistory(state),
+          title,
+          pages,
+          activePageId: pages[0].id,
+          selectedElementId: null,
+          editingElementId: null,
+          watermark: watermark ? { ...DEFAULT_WATERMARK, ...watermark } : state.watermark,
+          pageNumbers: pageNumbers ? { ...DEFAULT_PAGE_NUMBERS, ...pageNumbers } : state.pageNumbers,
+          hasRestorableSession: false,
+        };
+      }),
+
+    insertQuickStamp: (kind) =>
+      set((state) => {
+        const page = state.pages.find((p) => p.id === state.activePageId) ?? state.pages[0];
+        if (!page) return state;
+        const today = new Date().toLocaleDateString(
+          state.uiPrefs.language === 'he' ? 'he-IL' : 'en-GB'
+        );
+        const cfg =
+          kind === 'check'
+            ? { text: '✓', color: '#15803d', fontSize: 22, width: 32, height: 32 }
+            : kind === 'cross'
+            ? { text: '✗', color: '#dc2626', fontSize: 22, width: 32, height: 32 }
+            : kind === 'checkbox'
+            ? { text: '☐ ', color: '#0f172a', fontSize: 16, width: 120, height: 28 }
+            : { text: today, color: '#1e3a8a', fontSize: 13, width: 110, height: 26 };
+
+        const el: TextElement = {
+          id: createId('el'),
+          type: 'text',
+          x: Math.max(24, (page.widthPt - cfg.width) / 2),
+          y: Math.min(page.heightPt - cfg.height - 24, 140),
+          width: cfg.width,
+          height: cfg.height,
+          opacity: 1,
+          text: cfg.text,
+          fontFamily: 'helvetica',
+          fontSize: cfg.fontSize,
+          bold: kind !== 'checkbox',
+          italic: false,
+          underline: false,
+          color: cfg.color,
+          backgroundColor: 'transparent',
+          align: kind === 'check' || kind === 'cross' ? 'center' : 'left',
+          lineHeight: 1.2,
+        };
+        return {
+          ...pushHistory(state),
+          activePageId: page.id,
+          selectedElementId: el.id,
+          editingElementId: kind === 'checkbox' ? el.id : null,
+          activeTool: 'select' as ToolMode,
+          pages: state.pages.map((p) =>
+            p.id === page.id ? { ...p, elements: [...p.elements, el] } : p
+          ),
+        };
+      }),
+
+    insertTable: (rows = 3, cols = 3) =>
+      set((state) => {
+        const page = state.pages.find((p) => p.id === state.activePageId) ?? state.pages[0];
+        if (!page) return state;
+        const rCount = clamp(rows, 1, 20);
+        const cCount = clamp(cols, 1, 10);
+        const cells = Array.from({ length: rCount }, (_, r) =>
+          Array.from({ length: cCount }, (_, c) =>
+            r === 0 ? `Header ${c + 1}` : ''
+          )
+        );
+        const width = Math.min(page.widthPt - page.margins.left - page.margins.right, 440);
+        const height = Math.max(72, rCount * 28);
+        const el: TableElement = {
+          id: createId('tbl'),
+          type: 'table',
+          x: page.margins.left,
+          y: Math.min(page.heightPt - height - 24, 160),
+          width,
+          height,
+          opacity: 1,
+          rows: rCount,
+          cols: cCount,
+          cells,
+          headerRow: true,
+          headerBgColor: '#eff6ff',
+          borderColor: '#cbd5e1',
+          fontSize: 11,
+          fontFamily: state.textDefaults.fontFamily,
+          textColor: '#0f172a',
+        };
+        return {
+          ...pushHistory(state),
+          activePageId: page.id,
+          selectedElementId: el.id,
+          editingElementId: null,
+          activeTool: 'select' as ToolMode,
+          pages: state.pages.map((p) =>
+            p.id === page.id ? { ...p, elements: [...p.elements, el] } : p
+          ),
+        };
+      }),
+
+    updateTableCell: (pageId, elementId, row, col, value) =>
+      set((state) => ({
+        pages: state.pages.map((p) =>
+          p.id !== pageId
+            ? p
+            : {
+                ...p,
+                elements: p.elements.map((e) => {
+                  if (e.id !== elementId || e.type !== 'table') return e;
+                  const nextCells = e.cells.map((r, ri) =>
+                    ri === row ? r.map((cell, ci) => (ci === col ? value : cell)) : r
+                  );
+                  return { ...e, cells: nextCells };
+                }),
+              }
+        ),
+      })),
+
+    resizeTableGrid: (pageId, elementId, nextRows, nextCols) =>
+      set((state) => {
+        const rCount = clamp(nextRows, 1, 20);
+        const cCount = clamp(nextCols, 1, 10);
+        return {
+          ...pushHistory(state),
+          pages: state.pages.map((p) =>
+            p.id !== pageId
+              ? p
+              : {
+                  ...p,
+                  elements: p.elements.map((e) => {
+                    if (e.id !== elementId || e.type !== 'table') return e;
+                    const cells = Array.from({ length: rCount }, (_, r) =>
+                      Array.from({ length: cCount }, (_, c) => e.cells[r]?.[c] ?? '')
+                    );
+                    return {
+                      ...e,
+                      rows: rCount,
+                      cols: cCount,
+                      cells,
+                      height: Math.max(e.height, rCount * 26),
+                    };
+                  }),
+                }
+          ),
+        };
+      }),
 
     updateUiPrefs: (patch) =>
       set((state) => {
@@ -444,6 +675,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
     applySeniorMode: () =>
       set((state) => {
         const next: UiPreferences = {
+          language: state.uiPrefs.language,
           theme: state.uiPrefs.theme,
           uiScale: 135,
           highContrast: true,
@@ -484,6 +716,9 @@ export const useEditorStore = create<EditorState>((set, get) => {
 
     updateTextDefaults: (patch) =>
       set((state) => {
+        if (patch.fontFamily) {
+          ensureFontKeyLoaded(patch.fontFamily);
+        }
         const nextDefaults = { ...state.textDefaults, ...patch };
         // Also apply to currently selected text element if one is selected!
         if (!state.selectedElementId) {

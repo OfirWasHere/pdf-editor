@@ -11,10 +11,14 @@ import type {
   FontFamilyKey,
   ImageElement,
   PageModel,
+  PageNumberSettings,
   ShapeElement,
+  TableElement,
   TextElement,
+  WatermarkSettings,
 } from '../types/editor';
-import { editorRectToPdfRect, hexToRgbNormalized } from '../utils/units';
+import { cssFontFamily, editorRectToPdfRect, hexToRgbNormalized } from '../utils/units';
+import { getPdfBaseFont, isStandardPdfFontKey } from '../utils/fonts';
 import { parseRichHtmlToRuns, type StyledRun } from '../utils/richText';
 import { getSourcePdfBytes } from './pdfLoader';
 
@@ -25,13 +29,14 @@ function getStandardFontEnum(
   bold: boolean,
   italic: boolean
 ): StandardFonts {
-  if (family === 'times') {
+  const base = getPdfBaseFont(family);
+  if (base === 'times') {
     if (bold && italic) return StandardFonts.TimesRomanBoldItalic;
     if (bold) return StandardFonts.TimesRomanBold;
     if (italic) return StandardFonts.TimesRomanItalic;
     return StandardFonts.TimesRoman;
   }
-  if (family === 'courier') {
+  if (base === 'courier') {
     if (bold && italic) return StandardFonts.CourierBoldOblique;
     if (bold) return StandardFonts.CourierBold;
     if (italic) return StandardFonts.CourierOblique;
@@ -50,7 +55,8 @@ async function resolveFont(
   bold: boolean,
   italic: boolean
 ): Promise<PDFFont> {
-  const key = `${family}_${bold ? 'b' : 'n'}_${italic ? 'i' : 'n'}`;
+  const base = getPdfBaseFont(family);
+  const key = `${base}_${bold ? 'b' : 'n'}_${italic ? 'i' : 'n'}`;
   if (!cache[key]) {
     cache[key] = await doc.embedFont(getStandardFontEnum(family, bold, italic));
   }
@@ -313,11 +319,13 @@ async function drawTextElement(
 
   const font = await resolveFont(doc, fontCache, el.fontFamily, el.bold, el.italic);
 
-  // If text has inline rich formatting, Hebrew/Arabic/Unicode bullets, or preserved custom PDF font,
-  // embed crisp 3x HiDPI rasterized text so mixed bold/italic/colors, RTL, and bullets export verbatim!
+  // If text has inline rich formatting, Hebrew/Arabic/Unicode bullets, non-standard web font, rotation, or preserved custom PDF font,
+  // embed crisp 3x HiDPI rasterized text so mixed bold/italic/colors, fonts, RTL, and bullets export verbatim!
   const hasInlineRichTags = Boolean(el.richHtml && /<(b|strong|i|em|u|span)\b/i.test(el.richHtml));
   const needsUnicodeOrCustomFontRender =
     hasInlineRichTags ||
+    !isStandardPdfFontKey(el.fontFamily) ||
+    Boolean(el.rotation) ||
     !canFontEncodeText(el.text, font) ||
     el.direction === 'rtl' ||
     Boolean(el.originalFontName && el.isPdfReplacement);
@@ -326,13 +334,29 @@ async function drawTextElement(
     const pngBytes = rasterizeUnicodeTextToPngBytes(el);
     if (pngBytes) {
       const embedded = await doc.embedPng(pngBytes);
-      pdfPage.drawImage(embedded, {
-        x: rect.x,
-        y: rect.y,
-        width: rect.width,
-        height: rect.height,
-        opacity: el.opacity,
-      });
+      if (el.rotation) {
+        const rad = (-el.rotation * Math.PI) / 180;
+        const cx = rect.x + rect.width / 2;
+        const cy = rect.y + rect.height / 2;
+        const dx = -rect.width / 2;
+        const dy = -rect.height / 2;
+        pdfPage.drawImage(embedded, {
+          x: cx + dx * Math.cos(rad) - dy * Math.sin(rad),
+          y: cy + dx * Math.sin(rad) + dy * Math.cos(rad),
+          width: rect.width,
+          height: rect.height,
+          rotate: degrees(-el.rotation),
+          opacity: el.opacity,
+        });
+      } else {
+        pdfPage.drawImage(embedded, {
+          x: rect.x,
+          y: rect.y,
+          width: rect.width,
+          height: rect.height,
+          opacity: el.opacity,
+        });
+      }
       return;
     }
   }
@@ -394,12 +418,257 @@ async function drawImageElement(
   const embedded =
     el.mimeType === 'image/jpeg' ? await doc.embedJpg(bytes) : await doc.embedPng(bytes);
   const rect = editorRectToPdfRect(el.x, el.y, el.width, el.height, pageHeightPt);
-  pdfPage.drawImage(embedded, {
-    x: rect.x,
-    y: rect.y,
-    width: rect.width,
-    height: rect.height,
-    opacity: el.opacity,
+  if (el.rotation) {
+    const rad = (-el.rotation * Math.PI) / 180;
+    const cx = rect.x + rect.width / 2;
+    const cy = rect.y + rect.height / 2;
+    const dx = -rect.width / 2;
+    const dy = -rect.height / 2;
+    pdfPage.drawImage(embedded, {
+      x: cx + dx * Math.cos(rad) - dy * Math.sin(rad),
+      y: cy + dx * Math.sin(rad) + dy * Math.cos(rad),
+      width: rect.width,
+      height: rect.height,
+      rotate: degrees(-el.rotation),
+      opacity: el.opacity,
+    });
+  } else {
+    pdfPage.drawImage(embedded, {
+      x: rect.x,
+      y: rect.y,
+      width: rect.width,
+      height: rect.height,
+      opacity: el.opacity,
+    });
+  }
+}
+
+async function drawTableElement(
+  pdfPage: PDFPage,
+  doc: PDFDocument,
+  fontCache: FontCache,
+  el: TableElement,
+  pageHeightPt: number
+): Promise<void> {
+  const rowH = el.height / Math.max(1, el.rows);
+  const colW = el.width / Math.max(1, el.cols);
+  const borderRgb = hexToRgbNormalized(el.borderColor || '#cbd5e1');
+  const headerRgb = hexToRgbNormalized(el.headerBgColor || '#eff6ff');
+  const textRgb = hexToRgbNormalized(el.textColor || '#0f172a');
+
+  const regularFont = await resolveFont(doc, fontCache, el.fontFamily, false, false);
+  const boldFont = await resolveFont(doc, fontCache, el.fontFamily, true, false);
+
+  for (let r = 0; r < el.rows; r += 1) {
+    for (let c = 0; c < el.cols; c += 1) {
+      const cellX = el.x + c * colW;
+      const cellY = el.y + r * rowH;
+      const cellRect = editorRectToPdfRect(cellX, cellY, colW, rowH, pageHeightPt);
+      const isHeader = r === 0 && el.headerRow;
+
+      pdfPage.drawRectangle({
+        x: cellRect.x,
+        y: cellRect.y,
+        width: cellRect.width,
+        height: cellRect.height,
+        color: isHeader ? rgb(headerRgb.r, headerRgb.g, headerRgb.b) : rgb(1, 1, 1),
+        borderColor: rgb(borderRgb.r, borderRgb.g, borderRgb.b),
+        borderWidth: 0.75,
+        opacity: el.opacity,
+        borderOpacity: el.opacity,
+      });
+
+      const cellText = (el.cells[r]?.[c] ?? '').trim();
+      if (!cellText) continue;
+
+      const font = isHeader ? boldFont : regularFont;
+      const isRtlCell = /[\u0590-\u05FF\u0600-\u06FF]/.test(cellText);
+      if (
+        typeof document !== 'undefined' &&
+        (!canFontEncodeText(cellText, font) || isRtlCell || !isStandardPdfFontKey(el.fontFamily))
+      ) {
+        const fakeTextEl: TextElement = {
+          id: `${el.id}_${r}_${c}`,
+          type: 'text',
+          x: cellX + 3,
+          y: cellY + 3,
+          width: Math.max(12, colW - 6),
+          height: Math.max(12, rowH - 6),
+          opacity: el.opacity,
+          text: cellText,
+          fontFamily: el.fontFamily,
+          fontSize: el.fontSize,
+          bold: isHeader,
+          italic: false,
+          underline: false,
+          color: el.textColor,
+          backgroundColor: 'transparent',
+          align: isRtlCell ? 'right' : 'left',
+          direction: isRtlCell ? 'rtl' : 'ltr',
+          lineHeight: 1.2,
+        };
+        const pngBytes = rasterizeUnicodeTextToPngBytes(fakeTextEl);
+        if (pngBytes) {
+          const embedded = await doc.embedPng(pngBytes);
+          const textRect = editorRectToPdfRect(
+            fakeTextEl.x,
+            fakeTextEl.y,
+            fakeTextEl.width,
+            fakeTextEl.height,
+            pageHeightPt
+          );
+          pdfPage.drawImage(embedded, {
+            x: textRect.x,
+            y: textRect.y,
+            width: textRect.width,
+            height: textRect.height,
+            opacity: el.opacity,
+          });
+          continue;
+        }
+      }
+
+      const safe = sanitizeForFont(cellText, font);
+      pdfPage.drawText(safe, {
+        x: cellRect.x + 4,
+        y: cellRect.y + cellRect.height / 2 - el.fontSize * 0.35,
+        size: el.fontSize,
+        font,
+        color: rgb(textRgb.r, textRgb.g, textRgb.b),
+        opacity: el.opacity,
+      });
+    }
+  }
+}
+
+async function drawWatermark(
+  pdfPage: PDFPage,
+  doc: PDFDocument,
+  fontCache: FontCache,
+  watermark: WatermarkSettings,
+  pageWidthPt: number,
+  pageHeightPt: number
+): Promise<void> {
+  if (!watermark.enabled || !watermark.text.trim()) return;
+  const font = await resolveFont(doc, fontCache, 'helvetica', true, false);
+  const text = watermark.text.trim();
+  const color = hexToRgbNormalized(watermark.color);
+
+  if (typeof document !== 'undefined' && !canFontEncodeText(text, font)) {
+    const scale = 2;
+    const w = Math.max(100, Math.ceil(pageWidthPt * scale));
+    const h = Math.max(100, Math.ceil(pageHeightPt * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.scale(scale, scale);
+      ctx.translate(pageWidthPt / 2, pageHeightPt / 2);
+      ctx.rotate((-35 * Math.PI) / 180);
+      ctx.globalAlpha = watermark.opacity;
+      ctx.fillStyle = watermark.color;
+      ctx.font = `700 ${watermark.fontSize}px ${cssFontFamily('heebo')}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, 0, 0);
+      const pngBytes = dataUrlToBytes(canvas.toDataURL('image/png'));
+      const embedded = await doc.embedPng(pngBytes);
+      pdfPage.drawImage(embedded, {
+        x: 0,
+        y: 0,
+        width: pageWidthPt,
+        height: pageHeightPt,
+      });
+      return;
+    }
+  }
+
+  const safe = sanitizeForFont(text, font);
+  const tw = font.widthOfTextAtSize(safe, watermark.fontSize);
+  pdfPage.drawText(safe, {
+    x: pageWidthPt / 2 - tw * 0.35,
+    y: pageHeightPt / 2 - watermark.fontSize * 0.3,
+    size: watermark.fontSize,
+    font,
+    color: rgb(color.r, color.g, color.b),
+    opacity: watermark.opacity,
+    rotate: degrees(35),
+  });
+}
+
+async function drawPageNumber(
+  pdfPage: PDFPage,
+  doc: PDFDocument,
+  fontCache: FontCache,
+  settings: PageNumberSettings,
+  pageNumber: number,
+  totalPages: number,
+  pageWidthPt: number,
+  pageHeightPt: number
+): Promise<void> {
+  if (!settings.enabled) return;
+  const label =
+    settings.format === 'number-only'
+      ? `${pageNumber}`
+      : settings.format === 'hebrew'
+      ? `עמוד ${pageNumber} מתוך ${totalPages}`
+      : `Page ${pageNumber} of ${totalPages}`;
+
+  const font = await resolveFont(doc, fontCache, 'helvetica', false, false);
+  const color = hexToRgbNormalized(settings.color);
+
+  if (typeof document !== 'undefined' && !canFontEncodeText(label, font)) {
+    const fakeEl: TextElement = {
+      id: `pgnum_${pageNumber}`,
+      type: 'text',
+      x: 24,
+      y: pageHeightPt - 26,
+      width: pageWidthPt - 48,
+      height: 20,
+      opacity: 1,
+      text: label,
+      fontFamily: 'heebo',
+      fontSize: settings.fontSize,
+      bold: false,
+      italic: false,
+      underline: false,
+      color: settings.color,
+      backgroundColor: 'transparent',
+      align:
+        settings.position === 'bottom-left'
+          ? 'left'
+          : settings.position === 'bottom-right'
+          ? 'right'
+          : 'center',
+      direction: settings.format === 'hebrew' ? 'rtl' : 'ltr',
+      lineHeight: 1.2,
+    };
+    const pngBytes = rasterizeUnicodeTextToPngBytes(fakeEl);
+    if (pngBytes) {
+      const embedded = await doc.embedPng(pngBytes);
+      pdfPage.drawImage(embedded, {
+        x: 24,
+        y: 6,
+        width: pageWidthPt - 48,
+        height: 20,
+      });
+      return;
+    }
+  }
+
+  const safe = sanitizeForFont(label, font);
+  const tw = font.widthOfTextAtSize(safe, settings.fontSize);
+  let x = (pageWidthPt - tw) / 2;
+  if (settings.position === 'bottom-left') x = 32;
+  else if (settings.position === 'bottom-right') x = pageWidthPt - tw - 32;
+
+  pdfPage.drawText(safe, {
+    x,
+    y: 16,
+    size: settings.fontSize,
+    font,
+    color: rgb(color.r, color.g, color.b),
   });
 }
 
@@ -476,6 +745,8 @@ function drawDrawingElement(pdfPage: PDFPage, el: DrawingElement, pageHeightPt: 
 export interface ExportOptions {
   /** Optional override to resolve raw PDF bytes in tests or custom stores */
   resolveSourceBytes?: (sourcePdfId: string) => Uint8Array | undefined;
+  watermark?: WatermarkSettings;
+  pageNumbers?: PageNumberSettings;
 }
 
 /**
@@ -497,7 +768,8 @@ export async function exportDocumentToPdf(
   const loadedSources = new Map<string, PDFDocument>();
   const fontCache: FontCache = {};
 
-  for (const pageModel of pages) {
+  for (let pageIdx = 0; pageIdx < pages.length; pageIdx += 1) {
+    const pageModel = pages[pageIdx];
     let pdfPage: PDFPage;
 
     if (pageModel.source) {
@@ -603,7 +875,33 @@ export async function exportDocumentToPdf(
         drawShapeElement(pdfPage, el, pageModel.heightPt);
       } else if (el.type === 'drawing') {
         drawDrawingElement(pdfPage, el, pageModel.heightPt);
+      } else if (el.type === 'table') {
+        await drawTableElement(pdfPage, outDoc, fontCache, el, pageModel.heightPt);
       }
+    }
+
+    if (options.watermark?.enabled) {
+      await drawWatermark(
+        pdfPage,
+        outDoc,
+        fontCache,
+        options.watermark,
+        pageModel.widthPt,
+        pageModel.heightPt
+      );
+    }
+
+    if (options.pageNumbers?.enabled) {
+      await drawPageNumber(
+        pdfPage,
+        outDoc,
+        fontCache,
+        options.pageNumbers,
+        pageIdx + 1,
+        pages.length,
+        pageModel.widthPt,
+        pageModel.heightPt
+      );
     }
   }
 

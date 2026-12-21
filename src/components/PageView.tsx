@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeftRight, GripHorizontal, GripVertical, Move } from 'lucide-react';
+import { ArrowLeftRight, GripHorizontal, GripVertical, Move, RotateCw } from 'lucide-react';
 import { useEditorStore } from '../store/useEditorStore';
 import type {
   DetectedTextBlock,
@@ -17,10 +17,12 @@ import {
   PT_TO_PX,
   clamp,
   createId,
+  cssFontFamily,
   formatUnitValue,
   ptToPx,
   pxToPt,
 } from '../utils/units';
+import { t } from '../utils/i18n';
 import { RichTextBox } from './RichTextBox';
 
 type ResizeHandle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
@@ -233,11 +235,16 @@ export const PageView: React.FC<PageViewProps> = ({
 }) => {
   const zoom = useEditorStore((s) => s.zoom);
   const unit = useEditorStore((s) => s.unit);
+  const lang = useEditorStore((s) => s.uiPrefs.language);
+  const totalPages = useEditorStore((s) => s.pages.length);
   const activeTool = useEditorStore((s) => s.activeTool);
   const activePageId = useEditorStore((s) => s.activePageId);
   const selectedElementId = useEditorStore((s) => s.selectedElementId);
   const editingElementId = useEditorStore((s) => s.editingElementId);
   const showMargins = useEditorStore((s) => s.showMargins);
+  const watermark = useEditorStore((s) => s.watermark);
+  const pageNumbers = useEditorStore((s) => s.pageNumbers);
+  const activeSearchHighlight = useEditorStore((s) => s.activeSearchHighlight);
 
   const textDefaults = useEditorStore((s) => s.textDefaults);
   const drawColor = useEditorStore((s) => s.drawColor);
@@ -250,6 +257,7 @@ export const PageView: React.FC<PageViewProps> = ({
   const setActiveTool = useEditorStore((s) => s.setActiveTool);
   const addElement = useEditorStore((s) => s.addElement);
   const updateElement = useEditorStore((s) => s.updateElement);
+  const updateTableCell = useEditorStore((s) => s.updateTableCell);
   const resizePage = useEditorStore((s) => s.resizePage);
   const replacePdfTextBlock = useEditorStore((s) => s.replacePdfTextBlock);
   const commitHistorySnapshot = useEditorStore((s) => s.commitHistorySnapshot);
@@ -262,6 +270,7 @@ export const PageView: React.FC<PageViewProps> = ({
   const [detectedBlocks, setDetectedBlocks] = useState<DetectedTextBlock[]>([]);
   const [isResizingLength, setIsResizingLength] = useState(false);
   const [isResizingWidth, setIsResizingWidth] = useState(false);
+  const [snapGuides, setSnapGuides] = useState<{ x?: number; y?: number }>({});
 
   // Draft shape or freehand stroke while dragging
   const [draftShape, setDraftShape] = useState<{
@@ -462,13 +471,14 @@ export const PageView: React.FC<PageViewProps> = ({
       return;
     }
 
-    // Drag-to-draw shapes: rect, ellipse, line, highlight, whiteout
+    // Drag-to-draw shapes: rect, ellipse, line, highlight, whiteout, redact
     if (
       activeTool === 'rect' ||
       activeTool === 'ellipse' ||
       activeTool === 'line' ||
       activeTool === 'highlight' ||
-      activeTool === 'whiteout'
+      activeTool === 'whiteout' ||
+      activeTool === 'redact'
     ) {
       e.currentTarget.setPointerCapture(e.pointerId);
       let currentRect = { x: start.x, y: start.y, width: 1, height: 1 };
@@ -495,7 +505,7 @@ export const PageView: React.FC<PageViewProps> = ({
             x: start.x,
             y: start.y,
             width: activeTool === 'line' ? 140 : 120,
-            height: activeTool === 'highlight' ? 18 : activeTool === 'line' ? 10 : 60,
+            height: activeTool === 'highlight' || activeTool === 'redact' ? 18 : activeTool === 'line' ? 10 : 60,
           };
         }
 
@@ -508,6 +518,17 @@ export const PageView: React.FC<PageViewProps> = ({
                 ...currentRect,
                 opacity: 1,
                 fillColor: '#ffffff',
+                strokeColor: 'transparent',
+                strokeWidth: 0,
+              }
+            : activeTool === 'redact'
+            ? {
+                id: createId('el'),
+                type: 'shape',
+                shapeKind: 'redact',
+                ...currentRect,
+                opacity: 1,
+                fillColor: '#000000',
                 strokeColor: 'transparent',
                 strokeWidth: 0,
               }
@@ -546,7 +567,7 @@ export const PageView: React.FC<PageViewProps> = ({
               };
 
         addElement(page.id, shapeEl);
-        if (activeTool !== 'highlight' && activeTool !== 'whiteout') {
+        if (activeTool !== 'highlight' && activeTool !== 'whiteout' && activeTool !== 'redact') {
           setActiveTool('select');
         }
       };
@@ -589,12 +610,73 @@ export const PageView: React.FC<PageViewProps> = ({
       if (moved) {
         const dxPt = pxToPt(dxPx, zoom);
         const dyPt = pxToPt(dyPx, zoom);
+        let nextX = clamp(origX + dxPt, -el.width + 16, page.widthPt - 16);
+        let nextY = clamp(origY + dyPt, -el.height + 16, page.heightPt - 16);
+
+        // Smart magnetic alignment snap guides (hold Alt to disable temporarily)
+        const guides: { x?: number; y?: number } = {};
+        if (!ev.altKey) {
+          const SNAP = 4;
+          const xTargets = [
+            page.margins.left,
+            page.widthPt / 2,
+            page.widthPt - page.margins.right,
+          ];
+          const yTargets = [
+            page.margins.top,
+            page.heightPt / 2,
+            page.heightPt - page.margins.bottom,
+          ];
+          for (const sib of page.elements) {
+            if (sib.id === el.id) continue;
+            xTargets.push(sib.x, sib.x + sib.width / 2, sib.x + sib.width);
+            yTargets.push(sib.y, sib.y + sib.height / 2, sib.y + sib.height);
+          }
+
+          for (const tx of xTargets) {
+            if (Math.abs(nextX - tx) < SNAP) {
+              nextX = tx;
+              guides.x = tx;
+              break;
+            }
+            if (Math.abs(nextX + el.width / 2 - tx) < SNAP) {
+              nextX = tx - el.width / 2;
+              guides.x = tx;
+              break;
+            }
+            if (Math.abs(nextX + el.width - tx) < SNAP) {
+              nextX = tx - el.width;
+              guides.x = tx;
+              break;
+            }
+          }
+
+          for (const ty of yTargets) {
+            if (Math.abs(nextY - ty) < SNAP) {
+              nextY = ty;
+              guides.y = ty;
+              break;
+            }
+            if (Math.abs(nextY + el.height / 2 - ty) < SNAP) {
+              nextY = ty - el.height / 2;
+              guides.y = ty;
+              break;
+            }
+            if (Math.abs(nextY + el.height - ty) < SNAP) {
+              nextY = ty - el.height;
+              guides.y = ty;
+              break;
+            }
+          }
+        }
+        setSnapGuides(guides);
+
         updateElement(
           page.id,
           el.id,
           {
-            x: clamp(origX + dxPt, -el.width + 16, page.widthPt - 16),
-            y: clamp(origY + dyPt, -el.height + 16, page.heightPt - 16),
+            x: nextX,
+            y: nextY,
             ...(el.type === 'text' ? { styleModified: true } : {}),
           },
           false
@@ -605,12 +687,56 @@ export const PageView: React.FC<PageViewProps> = ({
     const onUp = () => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      setSnapGuides({});
       if (moved) {
         commitHistorySnapshot(snapshot);
       } else if (!forceDrag && el.type === 'text') {
         // Instant single-click Word-style editing!
         setEditingElementId(el.id);
       }
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
+  // Rotate an existing element via its circular rotation handle
+  const startElementRotate = (e: React.PointerEvent, el: PageElement) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const rect = surfaceRef.current!.getBoundingClientRect();
+    const centerClientX = rect.left + ptToPx(el.x + el.width / 2, zoom);
+    const centerClientY = rect.top + ptToPx(el.y + el.height / 2, zoom);
+    const stateBefore = useEditorStore.getState();
+    const snapshot = {
+      title: stateBefore.title,
+      pages: structuredClone(stateBefore.pages),
+    };
+
+    const onMove = (ev: PointerEvent) => {
+      const angleRad = Math.atan2(ev.clientY - centerClientY, ev.clientX - centerClientX);
+      let deg = Math.round((angleRad * 180) / Math.PI - 90);
+      if (deg < -180) deg += 360;
+      if (deg > 180) deg -= 360;
+      // Gentle snap to 0, ±90, ±180 within 5 degrees
+      for (const cardinal of [-180, -90, 0, 90, 180]) {
+        if (Math.abs(deg - cardinal) <= 5) {
+          deg = cardinal === -180 ? 180 : cardinal;
+          break;
+        }
+      }
+      updateElement(
+        page.id,
+        el.id,
+        { rotation: deg, ...(el.type === 'text' ? { styleModified: true } : {}) },
+        false
+      );
+    };
+
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      commitHistorySnapshot(snapshot);
     };
 
     window.addEventListener('pointermove', onMove);
@@ -752,7 +878,8 @@ export const PageView: React.FC<PageViewProps> = ({
         activeTool === 'ellipse' ||
         activeTool === 'line' ||
         activeTool === 'highlight' ||
-        activeTool === 'whiteout'
+        activeTool === 'whiteout' ||
+        activeTool === 'redact'
       ? 'cursor-crosshair'
       : 'cursor-default';
 
@@ -832,6 +959,75 @@ export const PageView: React.FC<PageViewProps> = ({
                 />
               ) : null
             )}
+
+            {/* Live Watermark Preview */}
+            {watermark.enabled && watermark.text.trim() && (
+              <div className="absolute inset-0 flex items-center justify-center pointer-events-none select-none overflow-hidden">
+                <span
+                  style={{
+                    color: watermark.color,
+                    opacity: watermark.opacity,
+                    fontSize: ptToPx(watermark.fontSize, zoom),
+                    fontWeight: 700,
+                    transform: 'rotate(-35deg)',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {watermark.text}
+                </span>
+              </div>
+            )}
+
+            {/* Live Page Number Footer Preview */}
+            {pageNumbers.enabled && (
+              <div
+                dir={pageNumbers.format === 'hebrew' ? 'rtl' : 'ltr'}
+                className="absolute left-8 right-8 bottom-3 pointer-events-none select-none"
+                style={{
+                  color: pageNumbers.color,
+                  fontSize: ptToPx(pageNumbers.fontSize, zoom),
+                  textAlign:
+                    pageNumbers.position === 'bottom-left'
+                      ? 'left'
+                      : pageNumbers.position === 'bottom-right'
+                      ? 'right'
+                      : 'center',
+                }}
+              >
+                {pageNumbers.format === 'number-only'
+                  ? `${pageNumber}`
+                  : pageNumbers.format === 'hebrew'
+                  ? `עמוד ${pageNumber} מתוך ${totalPages}`
+                  : `Page ${pageNumber} of ${totalPages}`}
+              </div>
+            )}
+
+            {/* Smart Snap Alignment Guides */}
+            {snapGuides.x !== undefined && (
+              <div
+                className="absolute top-0 bottom-0 w-[1px] bg-fuchsia-500/90 pointer-events-none z-40"
+                style={{ left: ptToPx(snapGuides.x, zoom) }}
+              />
+            )}
+            {snapGuides.y !== undefined && (
+              <div
+                className="absolute left-0 right-0 h-[1px] bg-fuchsia-500/90 pointer-events-none z-40"
+                style={{ top: ptToPx(snapGuides.y, zoom) }}
+              />
+            )}
+
+            {/* Active Search Match Highlight */}
+            {activeSearchHighlight && activeSearchHighlight.pageId === page.id && (
+              <div
+                className="absolute pointer-events-none rounded bg-amber-400/40 ring-2 ring-amber-500 z-30"
+                style={{
+                  left: ptToPx(activeSearchHighlight.x - 2, zoom),
+                  top: ptToPx(activeSearchHighlight.y - 2, zoom),
+                  width: ptToPx(activeSearchHighlight.width + 4, zoom),
+                  height: ptToPx(activeSearchHighlight.height + 4, zoom),
+                }}
+              />
+            )}
           </div>
 
           {/* Instant Click-to-Edit Detected PDF Text Blocks (seamless in Select mode, outlined in Edit PDF Text mode) */}
@@ -898,6 +1094,8 @@ export const PageView: React.FC<PageViewProps> = ({
                   width: ptToPx(el.width, zoom),
                   height: ptToPx(el.height, zoom),
                   opacity: el.opacity,
+                  transform: el.rotation ? `rotate(${el.rotation}deg)` : undefined,
+                  transformOrigin: 'center center',
                 }}
               >
                 {/* Selection outline */}
@@ -922,7 +1120,7 @@ export const PageView: React.FC<PageViewProps> = ({
                       className="px-2 py-1 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-semibold flex items-center gap-1 cursor-grab active:cursor-grabbing shadow-md whitespace-nowrap"
                     >
                       <Move className="w-3 h-3" />
-                      <span>Move</span>
+                      <span>{t(lang, 'move')}</span>
                     </div>
                     <button
                       type="button"
@@ -956,7 +1154,7 @@ export const PageView: React.FC<PageViewProps> = ({
                       className="px-1.5 py-1 rounded-md bg-white hover:bg-blue-50 text-blue-700 border border-blue-300 text-[11px] font-semibold flex items-center gap-1 shadow-sm cursor-pointer whitespace-nowrap"
                     >
                       <ArrowLeftRight className="w-3 h-3" />
-                      <span>Wider</span>
+                      <span>{t(lang, 'wider')}</span>
                     </button>
                   </div>
                 )}
@@ -1047,7 +1245,58 @@ export const PageView: React.FC<PageViewProps> = ({
                   </svg>
                 )}
 
-                {/* Easy-to-grab Left & Right full-edge resize strips + pill handles (always visible when selected, even while typing!) */}
+                {el.type === 'table' && (
+                  <div className="w-full h-full bg-white overflow-hidden">
+                    <table
+                      className="w-full h-full border-collapse table-fixed"
+                      style={{
+                        fontFamily: cssFontFamily(el.fontFamily),
+                        fontSize: ptToPx(el.fontSize, zoom),
+                        color: el.textColor,
+                      }}
+                    >
+                      <tbody>
+                        {el.cells.map((rowCells, rIdx) => (
+                          <tr key={rIdx}>
+                            {rowCells.map((cellVal, cIdx) => (
+                              <td
+                                key={cIdx}
+                                className="p-0 align-middle"
+                                style={{
+                                  border: `1px solid ${el.borderColor}`,
+                                  backgroundColor:
+                                    rIdx === 0 && el.headerRow ? el.headerBgColor : '#ffffff',
+                                }}
+                              >
+                                <input
+                                  type="text"
+                                  dir="auto"
+                                  value={cellVal}
+                                  onPointerDown={(e) => {
+                                    e.stopPropagation();
+                                    selectElement(page.id, el.id);
+                                  }}
+                                  onChange={(e) =>
+                                    updateTableCell(page.id, el.id, rIdx, cIdx, e.target.value)
+                                  }
+                                  className="w-full h-full px-1.5 py-0.5 bg-transparent outline-none select-text"
+                                  style={{
+                                    fontFamily: 'inherit',
+                                    fontSize: 'inherit',
+                                    color: 'inherit',
+                                    fontWeight: rIdx === 0 && el.headerRow ? 700 : 400,
+                                  }}
+                                />
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {/* Easy-to-grab Left & Right full-edge resize strips + corner handles + rotation handle */}
                 {isSelected && (
                   <>
                     <div
@@ -1073,6 +1322,16 @@ export const PageView: React.FC<PageViewProps> = ({
                         style={{ ...h.style, cursor: h.cursor }}
                       />
                     ))}
+
+                    {el.type !== 'table' && (
+                      <div
+                        onPointerDown={(e) => startElementRotate(e, el)}
+                        title={`Drag to rotate (${el.rotation ?? 0}°)`}
+                        className="absolute -bottom-7 left-1/2 -translate-x-1/2 w-5 h-5 rounded-full bg-white hover:bg-blue-600 text-blue-600 hover:text-white border-2 border-blue-600 shadow-sm flex items-center justify-center cursor-grab active:cursor-grabbing z-30"
+                      >
+                        <RotateCw className="w-2.5 h-2.5" />
+                      </div>
+                    )}
                   </>
                 )}
               </div>
@@ -1144,7 +1403,7 @@ export const PageView: React.FC<PageViewProps> = ({
         <span>
           {isResizingLength
             ? `Length: ${formatUnitValue(page.heightPt, unit)}`
-            : 'Drag to change page length'}
+            : t(lang, 'dragToChangeLength')}
         </span>
       </div>
     </div>

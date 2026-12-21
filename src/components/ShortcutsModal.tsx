@@ -53,6 +53,8 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
     title: 'File, Zoom & View',
     items: [
       { keys: ['Ctrl', 'S'], label: 'Save & Download PDF' },
+      { keys: ['Ctrl', 'P'], label: 'Print PDF directly' },
+      { keys: ['Ctrl', 'F'], label: 'Find & Replace across all pages' },
       { keys: ['Ctrl', '+'], label: 'Zoom in' },
       { keys: ['Ctrl', '−'], label: 'Zoom out' },
       { keys: ['Ctrl', '0'], label: 'Reset zoom to 100%' },

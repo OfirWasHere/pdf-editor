@@ -47,19 +47,25 @@ src/
 │   └── editor.ts               # Core types: PageModel, PageElement union, DetectedTextBlock, PAGE_PRESETS
 ├── utils/
 │   ├── units.ts                # pt/mm/in/px math, PT_TO_PX (96/72), editorRectToPdfRect, hexToRgbNormalized, cssFontFamily
+│   ├── fonts.ts                # 23-font catalog (Sans, Hebrew/Bilingual, Serif, Mono, Handwriting) + lazy Google Fonts loader
+│   ├── i18n.ts                 # English & Hebrew (עברית) UI translations
+│   ├── autoSave.ts             # IndexedDB session auto-save (pages + raw source PDF blobs) & restore
 │   ├── richText.ts             # Selection-only inline rich formatting (bold/italic/underline/color/size/font), HTML sanitizer, styled-run parser for PDF export
 │   ├── webFonts.ts             # Lazy Google Fonts loader when imported PDFs use web fonts (Heebo, Assistant, Rubik, Open Sans, etc.)
-│   └── fileActions.ts          # Browser file open/merge/image-insert/download-PDF orchestration
+│   └── fileActions.ts          # Browser file open/merge/image-insert/Images-to-PDF/Print/Export-PNG/Extract-PDF/download orchestration
 ├── pdf/
 │   ├── pdfLoader.ts            # pdfjs-dist worker setup, out-of-store binary cache, lazy canvas renderer, text block extractor
 │   └── pdfExporter.ts          # pdf-lib lossless exporter (blank + imported + resized/rotated pages + elements)
 ├── store/
 │   └── useEditorStore.ts       # Zustand store: pages, selection, tools, ribbon tab, zoom, undo/redo, toasts
 ├── components/
-│   ├── TopBar.tsx              # Editable title, New/Open/Merge PDF, Undo/Redo, Shortcuts button, Options button, Save PDF button
-│   ├── OptionsModal.tsx        # Display & Accessibility options: UI scale (80-160%), Senior Mode, High Contrast, Bold UI, button labels, default text size, panel toggles
-│   ├── ShortcutsModal.tsx      # Keyboard Shortcuts Cheat Sheet modal (Word formatting, tools, editing, zoom/file)
-│   ├── Ribbon.tsx              # Tabbed Word/Acrobat ribbon (Home, Insert, Page Layout, Edit PDF)
+│   ├── TopBar.tsx              # Editable title, New/Open/Merge, Undo/Redo, Find, Print, Shortcuts, Options, Save PDF
+│   ├── OptionsModal.tsx        # Display & Accessibility options: Language (EN/HE), Light/Dark theme, UI scale (80-160%), Senior Mode, High Contrast, Bold UI, button labels, Reset All Settings
+│   ├── ShortcutsModal.tsx      # Keyboard Shortcuts Cheat Sheet modal (Word formatting, tools, editing, zoom/file/print/find)
+│   ├── SignatureModal.tsx      # Draw, Type (handwriting fonts), or Upload signatures + saved signature library in localStorage
+│   ├── PageToolsModal.tsx      # Split/Extract selected pages, Save Page as PNG, Diagonal Watermarks, and Automatic Page Numbers
+│   ├── FindReplaceBar.tsx      # Floating Ctrl+F Find & Replace across all pages (user text + imported PDF blocks)
+│   ├── Ribbon.tsx              # Tabbed Word/Acrobat ribbon (Home with 23 fonts, Insert with Tables/Stamps/Signatures/Images->PDF, Page Layout, Edit PDF with Redact)
 │   ├── PageSizeMenu.tsx        # Popover menu with target page selector, px/mm/in/pt width & height inputs, presets, and Return to Original Size
 │   ├── PageThumbnails.tsx      # Left sidebar: lazy thumbnail canvases, drag-to-reorder, rotate/dup/delete
 │   ├── CanvasWorkspace.tsx     # Scroll stage, full-window drag & drop overlay, Ctrl+Wheel zoom, keyboard shortcuts
@@ -126,33 +132,21 @@ src/
 - [x] Unit tests (`vitest`) for unit math, Zustand store (resize/reset/UI prefs/undo-redo), & end-to-end PDF export + extended imported page resizing
 - [x] `AI_README.md` & `README.md`
 
-### 🔜 Stage 2 — Word-Style Rich Flow Editing, Unicode Fonts & Persistence (NEXT)
+### ✅ Stage 2 — Rich Fonts, Hebrew UI, Power PDF & Word Tools (COMPLETE)
+- [x] **23-Font Library (`src/utils/fonts.ts`)**: Sans-Serif (*Helvetica/Arial*, *Calibri*, *Inter*, *Roboto*, *Open Sans*, *Lato*, *Montserrat*, *Poppins*, *Verdana*), Hebrew/Bilingual (*Heebo*, *Assistant*, *Rubik*, *Alef*, *David*, *Frank Ruhl*, *Noto Sans Hebrew*), Serif (*Times New Roman*, *Georgia*, *Merriweather*), Monospace (*Courier New*, *JetBrains Mono*), Handwriting (*Caveat*, *Dancing Script*) — auto-loaded via Google Fonts + crisp export!
+- [x] **Hebrew / English UI Switcher (`src/utils/i18n.ts`)**: Switch UI chrome between English and `עברית` (RTL chrome while preserving `dir="ltr"` PDF canvas layout).
+- [x] **IndexedDB Auto-Save (`src/utils/autoSave.ts`)**: Debounced automatic local persistence of document state + raw source PDF binaries, with startup **Restore previous session** banner.
+- [x] **Direct Print (`Ctrl+P` / TopBar Print button)** via hidden PDF iframe.
+- [x] **Saved Signatures (`SignatureModal.tsx`) & Quick Stamps**: Draw, type in handwriting fonts, or upload signature + save locally; 1-click `✓`, `✗`, Today's Date, and `☐` Checkbox stamps.
+- [x] **Find & Replace (`Ctrl+F` — `FindReplaceBar.tsx`)**: Search & replace across all pages (both user text and imported PDF blocks).
+- [x] **Split / Extract Pages, Export Page as PNG, Images → PDF, Watermarks & Automatic Page Numbers (`PageToolsModal.tsx`, `fileActions.ts`)**.
+- [x] **Tables (`TableElement`)**, **Permanent Black Redaction (`redact` tool)**, **Element Rotation Handle**, and **Smart Magnetic Snap Guides**.
+
+### 🔜 Stage 3 — Searchable Vector Unicode Fonts, Fillable Forms & Compression (NEXT)
 Priority tasks for the next agent:
-1. **Full Unicode / International Font Export (`@pdf-lib/fontkit`):**
-   - Install `@pdf-lib/fontkit` and bundle/lazy-load clean open-source TTF/OTF fonts (e.g., Inter / Noto Sans + Noto Sans Hebrew / Noto Serif / JetBrains Mono) in `public/fonts/` so Hebrew, Arabic, accented European, and math symbols export cleanly without WinAnsi `?` fallback.
-   - Update `src/pdf/pdfExporter.ts` (`registerFontkit`, cache embedded custom fonts per doc).
-2. **Word-Style Rich Text Flow & Formatting:**
-   - Add a rich document block/editor mode (or upgrade `TextElement` to support mixed inline spans: bold/italic/underline/color per substring, bullet & numbered lists, H1/H2/H3 presets, paragraph spacing).
-   - Add **Tables** element type (`TableElement`: rows/cols, editable cells, column/row resize, header row styling, full `pdf-lib` vector grid export).
-   - Add **Headers & Footers** (per-document or per-page, with dynamic tokens like `{{page}}` and `{{totalPages}}`).
-3. **Auto-Save & Project Persistence:**
-   - Persist workspace state + source PDF blobs in **IndexedDB** (`idb-keyval` or native IndexedDB wrapper) so refreshing the tab never loses work.
-   - Add optional `.pdfstudio` JSON project export/import.
-
-### 📋 Stage 3 — Advanced Adobe Acrobat Tools (PLANNED)
-- Interactive PDF **Form Fields** (`PDFForm` via `pdf-lib`: text fields, checkboxes, radio buttons, dropdowns) — both creating new forms and filling existing PDF forms.
-- **Search & Replace** across all pages (highlighting matches on `pdfjs-dist` text layer and batch-replacing via `replacePdfTextBlock`).
-- **Text Selection & Native Highlight/Underline/Strikethrough** directly on imported PDF text.
-- **Split PDF / Extract Page Range** & visual multi-PDF merger dialog.
-- **Watermarks** (text/image diagonal watermark across all pages) & **Bates / Page Numbering**.
-- **Saved Signatures** modal (draw, type cursive, or upload transparent PNG signature; save in `localStorage` for 1-click stamping).
-
-### 📋 Stage 4 — Power Polish & Interoperability (PLANNED)
-- Multi-select elements (Shift-click / marquee selection), Align & Distribute tools, Smart snap guides & grid snap.
-- Element rotation handle on canvas (currently `rotation` is in `BaseElement` type, wire up visual handle + `pdf-lib` rotation).
-- Dark / Light UI theme toggle.
-- Print view (`window.print()` with exact `@page` CSS) & Markdown / DOCX import.
-- Optional PDF optimization / image compression on export.
+1. **Vector Unicode Font Embedding (`@pdf-lib/fontkit`):** Bundle/lazy-load TTF fonts so exported Hebrew/Unicode text is searchable/selectable vector text in Adobe Reader (replacing HiDPI raster fallback where desired).
+2. **Interactive PDF Form Fields (`PDFForm` via `pdf-lib`):** Detect and fill existing PDF form inputs/checkboxes/dropdowns and create new fillable form fields.
+3. **Multi-Select & Group/Align Tools + Optional OCR (`tesseract.js`)** for scanned image PDFs and PDF file size compression.
 
 ---
 

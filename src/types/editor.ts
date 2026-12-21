@@ -1,5 +1,7 @@
 export type Unit = 'px' | 'mm' | 'in' | 'pt';
 
+export type Language = 'en' | 'he';
+
 export type RibbonTab = 'home' | 'insert' | 'layout' | 'edit-pdf';
 
 export type ToolMode =
@@ -7,13 +9,37 @@ export type ToolMode =
   | 'text'
   | 'edit-pdf-text'
   | 'whiteout'
+  | 'redact'
   | 'highlight'
   | 'rect'
   | 'ellipse'
   | 'line'
   | 'draw';
 
-export type FontFamilyKey = 'helvetica' | 'times' | 'courier';
+export type FontFamilyKey =
+  | 'helvetica'
+  | 'calibri'
+  | 'inter'
+  | 'roboto'
+  | 'open-sans'
+  | 'lato'
+  | 'montserrat'
+  | 'poppins'
+  | 'verdana'
+  | 'heebo'
+  | 'assistant'
+  | 'rubik'
+  | 'alef'
+  | 'david'
+  | 'frank-ruhl'
+  | 'noto-hebrew'
+  | 'times'
+  | 'georgia'
+  | 'merriweather'
+  | 'courier'
+  | 'jetbrains-mono'
+  | 'caveat'
+  | 'dancing-script';
 
 export type TextAlign = 'left' | 'center' | 'right';
 
@@ -100,7 +126,7 @@ export interface ImageElement extends BaseElement {
   aspectRatio: number;
 }
 
-export type ShapeKind = 'rect' | 'ellipse' | 'line' | 'highlight' | 'whiteout';
+export type ShapeKind = 'rect' | 'ellipse' | 'line' | 'highlight' | 'whiteout' | 'redact';
 
 export interface ShapeElement extends BaseElement {
   type: 'shape';
@@ -118,11 +144,41 @@ export interface DrawingElement extends BaseElement {
   strokeWidth: number; // pt
 }
 
+export interface TableElement extends BaseElement {
+  type: 'table';
+  rows: number;
+  cols: number;
+  cells: string[][]; // [row][col]
+  headerRow: boolean;
+  headerBgColor: string;
+  borderColor: string;
+  fontSize: number;
+  fontFamily: FontFamilyKey;
+  textColor: string;
+}
+
 export type PageElement =
   | TextElement
   | ImageElement
   | ShapeElement
-  | DrawingElement;
+  | DrawingElement
+  | TableElement;
+
+export interface WatermarkSettings {
+  enabled: boolean;
+  text: string;
+  color: string;
+  opacity: number; // 0.05..0.6
+  fontSize: number; // pt
+}
+
+export interface PageNumberSettings {
+  enabled: boolean;
+  format: 'page-of-total' | 'number-only' | 'hebrew';
+  position: 'bottom-center' | 'bottom-right' | 'bottom-left';
+  fontSize: number;
+  color: string;
+}
 
 export interface PageModel {
   id: string;
@@ -164,6 +220,8 @@ export interface DetectedTextBlock {
 export interface DocumentSnapshot {
   title: string;
   pages: PageModel[];
+  watermark?: WatermarkSettings;
+  pageNumbers?: PageNumberSettings;
 }
 
 export interface ToastMessage {
@@ -175,6 +233,8 @@ export interface ToastMessage {
 export type ThemeMode = 'light' | 'dark';
 
 export interface UiPreferences {
+  /** UI language ('en' or 'he') */
+  language: Language;
   /** UI color theme ('light' or 'dark'); PDF pages always preserve true paper/PDF colors */
   theme: ThemeMode;
   /** Root UI scale percentage (80..160, default 100) */

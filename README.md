@@ -45,9 +45,10 @@ Open the local URL shown in the terminal (usually `http://localhost:5173`).
 - **See All Editable Text at Once:** Open the **Edit PDF** tab and click **Edit Existing Text** to display dashed outlines around every detected text line on the page.
 
 #### 3. Adding Content & Annotations
-- **Home Tab:** Switch between **Select** and **Add Text**, change Font Family, Font Size, **Bold / Italic / Underline**, Text Color, Alignment (Left / Center / Right), Duplicate, and Delete. **Highlight specific words inside a text box** to apply Bold (`Ctrl+B`), Italic (`Ctrl+I`), Underline (`Ctrl+U`), Color, Font Size, or Font Family strictly to the selected text — just like Microsoft Word!
-- **Insert Tab:** Insert **Text Box**, **Image** (PNG / JPG / WebP — or simply drag & drop an image onto the window), **Blank Page**, **Rectangle**, **Circle**, **Line**, or **Draw / Sign** (freehand pen with custom color and stroke thickness).
-- **Edit PDF Tab:** **Edit Existing Text**, **Whiteout / Cover** (draw an opaque white box over anything), **Highlight** (4 marker colors), **Sign / Freehand**, and **Page Size & Length**.
+- **Home Tab:** Switch between **Select** and **Add Text**, choose from **23 built-in & web fonts** (Sans-Serif, **Hebrew / Bilingual** like *Heebo*, *Assistant*, *Rubik*, *Alef*, *David*, *Frank Ruhl*, Serif, Monospace, and Handwriting), Font Size, **Bold / Italic / Underline**, Text Color, Alignment, Duplicate, and Delete. **Highlight specific words inside a text box** to apply formatting strictly to the selected text!
+- **Insert Tab:** Insert **Text Box**, **Image**, **Images → PDF** (turn multiple photos into PDF pages), **Editable Table** (customize rows/columns/header in Properties), **Blank Page**, **Saved Signatures** (Draw, Type in handwriting fonts, or Upload + save for 1-click reuse), **Quick Stamps** (`✓`, `✗`, Today's Date, `☐`), **Shapes**, and **Draw**.
+- **Edit PDF Tab:** **Edit Existing Text**, **Whiteout**, **Redact (Black)** (permanent black redaction bar), **Highlight** (4 colors), **Signature**, **Split / Watermark / Page Numbers**, and **Page Size & Length**.
+- **Find & Replace (`Ctrl+F`), Direct Print (`Ctrl+P`), Auto-Save & Smart Snap Guides:** Search and replace across all pages (both PDF text and new boxes), print directly with `Ctrl+P`, auto-save work locally to IndexedDB with session restore, rotate any element via its rotation handle, and snap neatly to margins & sibling elements with magnetic alignment guides (hold `Alt` to disable snap).
 - **Moving & Resizing Elements:**
   - Click any text box to type right away — **resize handles and the floating `Move` + `Wider` bar stay visible even while typing!**
   - Grab the blue **Move** button or the top border of a text box to drag it anywhere, or use **Arrow keys** (`Shift + Arrow` for bigger steps) when selected.
@@ -73,6 +74,7 @@ You can resize any single page, a specific page, or all pages at once in **three
 
 #### 6. Display & Accessibility Options (Light/Dark Mode, Big/Small Screens & Senior Mode)
 Click **Options** in the top bar (or **UI 100%** in the bottom status bar) to customize the interface:
+- **Language Switcher (`English` / `עברית`):** Switch the interface between English and Hebrew (`RTL`) right from **Options**.
 - **Light Mode / Dark Mode:** Switch between crisp Light Mode and eye-friendly Dark Mode for all toolbars, panels, and menus (your PDF pages always keep their true paper and ink colors for accurate editing).
 - **Easy Reading (Senior Mode):** One-click preset that enlarges menus & letters to **135%**, enables **High Contrast Mode**, **Bold Menu & Button Letters**, **Always Show Text Labels on Buttons** (*Undo*, *Redo*, *Open PDF*, *Pages*, *Properties*, *Fit*), and sets new text size to **16 pt**.
 - **Compact (Small Screen):** One-click **85%** UI preset to maximize workspace on small laptops.
@@ -174,9 +176,10 @@ npm run dev
 - **הצגת כל אזורי הטקסט הניתנים לעריכה:** עברו ללשונית **Edit PDF** ולחצו על **Edit Existing Text** כדי לראות מסגרת מקווקוות סביב כל שורת טקסט בעמוד.
 
 #### 3. הוספת טקסט, תמונות, סימונים וחתימה
-- **לשונית Home:** בחירה והזזה (**Select**), הוספת תיבת טקסט (**Add Text**), שינוי פונט, גודל, הדגשה (**B**), נטוי (**I**), קו תחתון (**U**), צבע טקסט, יישור, שכפול ומחיקה. **סימון מילים ספציפיות בתוך תיבת הטקסט** מחיל Bold (`Ctrl+B`), Italic (`Ctrl+I`), Underline (`Ctrl+U`), צבע, גודל או פונט **רק על הטקסט המסומן** — בדיוק כמו ב-Word!
-- **לשונית Insert:** הוספת תיבת טקסט, תמונה (**Image** — או פשוט גררו תמונה לחלון), עמוד ריק (**Blank Page**), צורות (**Rectangle / Circle / Line**) וציור/חתימה חופשית (**Draw / Sign**).
-- **לשונית Edit PDF:** עריכת טקסט קיים, טיפקס/כיסוי (**Whiteout / Cover**), מרקר הדגשה (**Highlight** ב-4 צבעים), חתימה חופשית (**Sign / Freehand**) ותפריט **Page Size & Length**.
+- **לשונית Home:** בחירה והזזה (**Select**), הוספת תיבת טקסט, **23 פונטים** (כולל פונטים בעברית כמו *Heebo*, *Assistant*, *Rubik*, *Alef*, *David*, *Frank Ruhl*, פונטי Sans/Serif/Mono וכתב יד), גודל, הדגשה (**B**), נטוי (**I**), קו תחתון (**U**), צבע, יישור, שכפול ומחיקה — עם עיצוב **רק על הטקסט המסומן**!
+- **לשונית Insert:** תיבת טקסט, תמונה, **תמונות ← PDF** (הפיכת תמונות לעמודי PDF), **טבלה ניתנת לעריכה**, עמוד ריק, **חתימות שמורות** (ציור, הקלדה בכתב יד או העלאה + שמירה מקומית), **חותמות מהירות** (`✓`, `✗`, תאריך היום, `☐`), צורות וציור חופשי.
+- **לשונית Edit PDF:** עריכת טקסט קיים, טיפקס (**Whiteout**), **השחרה (`Redact`)** להסתרת פרטים רגישים, מרקר, חתימה, **פיצול עמודים / סימן מים / מספרי עמודים / שמירת עמוד כתמונת PNG**, ותפריט **גודל ואורך עמוד**.
+- **חיפוש והחלפה (`Ctrl+F`), הדפסה ישירה (`Ctrl+P`), שמירה אוטומטית (Auto-Save), ידית סיבוב וקווי יישור חכמים:** חיפוש והחלפה בכל עמודי ה-PDF, הדפסה מהירה בלחיצה, שמירה אוטומטית בדפדפן עם שחזור הפעלה קודמת, סיבוב אלמנטים, וקווי יישור מגנטיים (החזיקו `Alt` לביטול זמני).
 - **הזזה והרחבה קלה של תיבת הטקסט:** ידיות ההזזה וההרחבה נשארות גלויות **גם תוך כדי הקלדה!** גררו את כפתור **Move** הכחול (או המסגרת העליונה) כדי להזיז, גררו את **הדופן השמאלית או הימנית** (או לחצו על כפתור **Wider** ליד `Move`) כדי להרחיב את הקובייה במהירות, או הזיזו בדיוק עם **מקשי החצים** (`Shift + חצים` לצעדים גדולים).
 
 #### 4. שינוי אורך ורוחב עמוד והחזרה לגודל המקורי
@@ -195,6 +198,7 @@ npm run dev
 
 #### 6. מצב כהה/בהיר, הגדלת אותיות ואיפוס הגדרות (`Options`)
 לחצו על כפתור **Options** בסרגל העליון (או על **UI 100%** בסרגל התחתון):
+- **שפת ממשק (`English` / `עברית`):** מעבר מהיר לממשק מלא בעברית או באנגלית מתוך חלון **Options**.
 - **Light Mode / Dark Mode:** מעבר מהיר בין מצב בהיר למצב כהה נעים לעיניים (עמודי ה-PDF עצמם תמיד שומרים על צבע הדף והטקסט האמיתיים שלהם).
 - **Easy Reading (Senior Mode):** לחיצה אחת מגדילה את כל הממשק ל-**135%**, מפעילה **ניגודיות גבוהה**, **אותיות מודגשות**, **שמות טקסט ברורים ליד כל האייקונים** (*Undo*, *Redo*, *Open PDF*, *Pages*, *Properties*, *Fit*) ומגדילה את ברירת המחדל של טקסט חדש ל-**16 pt**.
 - **Compact (Small Screen):** לחיצה אחת מקטינה את הממשק ל-**85%** כדי להשאיר יותר מקום ל-PDF במסכי לפטופ קטנים.

@@ -5,12 +5,16 @@ import {
   AlignRight,
   ArrowUpDown,
   Bold,
+  Calendar,
+  Check,
   Circle,
   Copy,
   Eraser,
   FilePlus,
   Highlighter,
+  ImageDown,
   ImagePlus,
+  Images,
   Italic,
   Minus,
   MousePointer2,
@@ -19,10 +23,15 @@ import {
   RotateCw,
   Ruler,
   ScanText,
+  Scissors,
+  ShieldAlert,
+  Signature,
   Square,
+  Table2,
   Trash2,
   Type,
   Underline,
+  X,
   RectangleVertical,
   RectangleHorizontal,
 } from 'lucide-react';
@@ -35,12 +44,18 @@ import {
   type Unit,
 } from '../types/editor';
 import { ptToUnit, unitToPt } from '../utils/units';
-import { createImageElementFromFile } from '../utils/fileActions';
+import {
+  createImageElementFromFile,
+  exportPageAsPng,
+  importImagesAsPages,
+} from '../utils/fileActions';
 import {
   applyInlineCommandToActiveSelection,
   hasInlineEditorTarget,
   type InlineCommand,
 } from '../utils/richText';
+import { FONT_OPTIONS, ensureFontKeyLoaded } from '../utils/fonts';
+import { t } from '../utils/i18n';
 import { PageSizeMenu } from './PageSizeMenu';
 
 const TABS: Array<{ id: RibbonTab; label: string; accent?: string }> = [
@@ -73,6 +88,7 @@ export const Ribbon: React.FC = () => {
 
   const unit = useEditorStore((s) => s.unit);
   const setUnit = useEditorStore((s) => s.setUnit);
+  const lang = useEditorStore((s) => s.uiPrefs.language);
   const showMargins = useEditorStore((s) => s.showMargins);
   const toggleMargins = useEditorStore((s) => s.toggleMargins);
 
@@ -88,10 +104,15 @@ export const Ribbon: React.FC = () => {
   const updateElement = useEditorStore((s) => s.updateElement);
   const deleteSelectedElement = useEditorStore((s) => s.deleteSelectedElement);
   const duplicateSelectedElement = useEditorStore((s) => s.duplicateSelectedElement);
+  const setSignatureModalOpen = useEditorStore((s) => s.setSignatureModalOpen);
+  const setPageToolsModalOpen = useEditorStore((s) => s.setPageToolsModalOpen);
+  const insertQuickStamp = useEditorStore((s) => s.insertQuickStamp);
+  const insertTable = useEditorStore((s) => s.insertTable);
   const pushToast = useEditorStore((s) => s.pushToast);
 
   const [applyToAll, setApplyToAll] = useState(false);
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const imagesToPdfInputRef = useRef<HTMLInputElement>(null);
 
   const activePage = pages.find((p) => p.id === activePageId) ?? pages[0];
   const selectedEl = activePage?.elements.find((e) => e.id === selectedElementId);
@@ -171,6 +192,14 @@ export const Ribbon: React.FC = () => {
         <div className="flex items-center gap-0.5">
           {TABS.map((tab) => {
             const isActive = activeTab === tab.id;
+            const tabLabel =
+              tab.id === 'home'
+                ? t(lang, 'tabHome')
+                : tab.id === 'insert'
+                ? t(lang, 'tabInsert')
+                : tab.id === 'layout'
+                ? t(lang, 'tabLayout')
+                : t(lang, 'tabEditPdf');
             return (
               <button
                 key={tab.id}
@@ -182,7 +211,7 @@ export const Ribbon: React.FC = () => {
                     : `border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/80`
                 }`}
               >
-                {tab.label}
+                {tabLabel}
               </button>
             );
           })}
@@ -250,10 +279,9 @@ export const Ribbon: React.FC = () => {
                 onChange={(e) => {
                   const val = e.target.value;
                   if (val === '__original__') return;
-                  applyTextFormat(
-                    { kind: 'fontFamily', family: val as FontFamilyKey },
-                    { fontFamily: val as FontFamilyKey }
-                  );
+                  const fk = val as FontFamilyKey;
+                  ensureFontKeyLoaded(fk);
+                  applyTextFormat({ kind: 'fontFamily', family: fk }, { fontFamily: fk });
                 }}
                 className="h-7 max-w-44 px-2 text-xs border border-slate-200 rounded-md bg-white text-slate-800 focus:outline-none focus:border-blue-500"
               >
@@ -262,9 +290,41 @@ export const Ribbon: React.FC = () => {
                     Original ({selectedTextEl.originalFontName})
                   </option>
                 )}
-                <option value="helvetica">Sans (Helvetica)</option>
-                <option value="times">Serif (Times)</option>
-                <option value="courier">Mono (Courier)</option>
+                <optgroup label="Sans-Serif">
+                  {FONT_OPTIONS.filter((f) => f.category === 'sans').map((f) => (
+                    <option key={f.key} value={f.key}>
+                      {f.label}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Hebrew / עברית">
+                  {FONT_OPTIONS.filter((f) => f.category === 'hebrew').map((f) => (
+                    <option key={f.key} value={f.key}>
+                      {f.label}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Serif">
+                  {FONT_OPTIONS.filter((f) => f.category === 'serif').map((f) => (
+                    <option key={f.key} value={f.key}>
+                      {f.label}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Monospace">
+                  {FONT_OPTIONS.filter((f) => f.category === 'mono').map((f) => (
+                    <option key={f.key} value={f.key}>
+                      {f.label}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Handwriting">
+                  {FONT_OPTIONS.filter((f) => f.category === 'handwriting').map((f) => (
+                    <option key={f.key} value={f.key}>
+                      {f.label}
+                    </option>
+                  ))}
+                </optgroup>
               </select>
 
               <select
@@ -419,7 +479,7 @@ export const Ribbon: React.FC = () => {
                 className={toolBtnClass('text')}
               >
                 <Type className="w-3.5 h-3.5" />
-                <span>Text Box</span>
+                <span>{t(lang, 'textBox')}</span>
               </button>
               <button
                 type="button"
@@ -427,7 +487,24 @@ export const Ribbon: React.FC = () => {
                 className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
               >
                 <ImagePlus className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Image</span>
+                <span>{t(lang, 'image')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => imagesToPdfInputRef.current?.click()}
+                title="Import multiple images as full PDF pages"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <Images className="w-3.5 h-3.5 text-teal-600" />
+                <span>{t(lang, 'imagesToPdf')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => insertTable(3, 3)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <Table2 className="w-3.5 h-3.5 text-indigo-600" />
+                <span>{t(lang, 'table')}</span>
               </button>
               <button
                 type="button"
@@ -435,7 +512,51 @@ export const Ribbon: React.FC = () => {
                 className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
               >
                 <FilePlus className="w-3.5 h-3.5 text-blue-600" />
-                <span>Blank Page</span>
+                <span>{t(lang, 'blankPage')}</span>
+              </button>
+            </div>
+
+            <div className="flex items-center gap-1 pr-2 border-r border-slate-200">
+              <button
+                type="button"
+                onClick={() => setSignatureModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 cursor-pointer"
+              >
+                <Signature className="w-3.5 h-3.5" />
+                <span>{t(lang, 'signature')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => insertQuickStamp('check')}
+                title="Insert Checkmark ✓"
+                className="px-2 py-1.5 rounded-md text-xs font-bold text-emerald-700 hover:bg-emerald-50 cursor-pointer"
+              >
+                <Check className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => insertQuickStamp('cross')}
+                title="Insert Cross ✗"
+                className="px-2 py-1.5 rounded-md text-xs font-bold text-rose-600 hover:bg-rose-50 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => insertQuickStamp('date')}
+                title="Insert Today's Date"
+                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <Calendar className="w-3.5 h-3.5 text-blue-600" />
+                <span>Date</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => insertQuickStamp('checkbox')}
+                title="Insert Checkbox item ☐"
+                className="px-2 py-1.5 rounded-md text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                ☐
               </button>
             </div>
 
@@ -446,7 +567,7 @@ export const Ribbon: React.FC = () => {
                 className={toolBtnClass('rect')}
               >
                 <Square className="w-3.5 h-3.5" />
-                <span>Rectangle</span>
+                <span>{t(lang, 'rectangle')}</span>
               </button>
               <button
                 type="button"
@@ -454,7 +575,7 @@ export const Ribbon: React.FC = () => {
                 className={toolBtnClass('ellipse')}
               >
                 <Circle className="w-3.5 h-3.5" />
-                <span>Circle</span>
+                <span>{t(lang, 'circle')}</span>
               </button>
               <button
                 type="button"
@@ -462,7 +583,7 @@ export const Ribbon: React.FC = () => {
                 className={toolBtnClass('line')}
               >
                 <Minus className="w-3.5 h-3.5" />
-                <span>Line</span>
+                <span>{t(lang, 'line')}</span>
               </button>
             </div>
 
@@ -473,7 +594,7 @@ export const Ribbon: React.FC = () => {
                 className={toolBtnClass('draw')}
               >
                 <PenTool className="w-3.5 h-3.5" />
-                <span>Draw / Sign</span>
+                <span>{t(lang, 'drawSign')}</span>
               </button>
               <input
                 type="color"
@@ -712,6 +833,24 @@ export const Ribbon: React.FC = () => {
 
               <button
                 type="button"
+                onClick={() => setPageToolsModalOpen(true)}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 cursor-pointer"
+              >
+                <Scissors className="w-3.5 h-3.5" />
+                <span>{t(lang, 'pageTools')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void exportPageAsPng(activePage.id)}
+                title="Save current page as PNG image"
+                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <ImageDown className="w-3.5 h-3.5 text-emerald-600" />
+                <span className="hidden xl:inline">{t(lang, 'exportPng')}</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => duplicatePage(activePage.id)}
                 title="Duplicate current page"
                 className="p-1.5 rounded-md text-slate-700 hover:bg-slate-100 cursor-pointer"
@@ -769,7 +908,16 @@ export const Ribbon: React.FC = () => {
                 title="Draw a whiteout cover box over existing PDF content"
               >
                 <Eraser className="w-3.5 h-3.5" />
-                <span>Whiteout / Cover</span>
+                <span>{t(lang, 'whiteout')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTool('redact')}
+                className={toolBtnClass('redact')}
+                title="Draw a solid black redaction bar over sensitive information"
+              >
+                <ShieldAlert className="w-3.5 h-3.5" />
+                <span>{t(lang, 'redact')}</span>
               </button>
 
               <button
@@ -779,7 +927,7 @@ export const Ribbon: React.FC = () => {
                 title="Highlight a region"
               >
                 <Highlighter className="w-3.5 h-3.5" />
-                <span>Highlight</span>
+                <span>{t(lang, 'highlight')}</span>
               </button>
               <div className="flex items-center gap-1">
                 {['#fde047', '#86efac', '#fda4af', '#93c5fd'].map((c) => (
@@ -805,13 +953,21 @@ export const Ribbon: React.FC = () => {
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => setActiveTool('draw')}
-                className={toolBtnClass('draw')}
+                onClick={() => setSignatureModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 cursor-pointer"
               >
-                <PenTool className="w-3.5 h-3.5" />
-                <span>Sign / Freehand</span>
+                <Signature className="w-3.5 h-3.5" />
+                <span>{t(lang, 'signature')}</span>
               </button>
-              {activePage && <PageSizeMenu buttonLabel="Page Size & Length" align="right" />}
+              <button
+                type="button"
+                onClick={() => setPageToolsModalOpen(true)}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <Scissors className="w-3.5 h-3.5 text-indigo-600" />
+                <span>{t(lang, 'pageTools')}</span>
+              </button>
+              {activePage && <PageSizeMenu buttonLabel={t(lang, 'pageSizeLength')} align="right" />}
             </div>
           </>
         )}
@@ -823,6 +979,18 @@ export const Ribbon: React.FC = () => {
         accept="image/png,image/jpeg,image/webp"
         className="hidden"
         onChange={(e) => void onImagePicked(e)}
+      />
+      <input
+        ref={imagesToPdfInputRef}
+        type="file"
+        multiple
+        accept="image/png,image/jpeg,image/webp"
+        className="hidden"
+        onChange={(e) => {
+          const files = Array.from(e.target.files ?? []);
+          e.target.value = '';
+          void importImagesAsPages(files);
+        }}
       />
     </div>
   );

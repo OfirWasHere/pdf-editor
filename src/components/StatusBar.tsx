@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  CheckCircle2,
   Maximize,
   PanelLeft,
   PanelRight,
@@ -8,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useEditorStore } from '../store/useEditorStore';
 import { formatUnitValue, PT_TO_PX } from '../utils/units';
+import { t } from '../utils/i18n';
 
 interface StatusBarProps {
   scrollContainerRef: React.RefObject<HTMLDivElement | null>;
@@ -25,7 +27,9 @@ export const StatusBar: React.FC<StatusBarProps> = ({ scrollContainerRef }) => {
   const toggleInspector = useEditorStore((s) => s.toggleInspector);
   const setOptionsOpen = useEditorStore((s) => s.setOptionsOpen);
   const uiScale = useEditorStore((s) => s.uiPrefs.uiScale);
+  const lang = useEditorStore((s) => s.uiPrefs.language);
   const alwaysShowLabels = useEditorStore((s) => s.uiPrefs.alwaysShowLabels);
+  const lastSavedAt = useEditorStore((s) => s.lastSavedAt);
 
   const activeIdx = Math.max(
     0,
@@ -55,7 +59,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({ scrollContainerRef }) => {
           }`}
         >
           <PanelLeft className="w-3.5 h-3.5" />
-          {alwaysShowLabels && <span>Pages</span>}
+          {alwaysShowLabels && <span>{t(lang, 'pages')}</span>}
         </button>
 
         <span className="font-medium text-slate-700">
@@ -66,6 +70,13 @@ export const StatusBar: React.FC<StatusBarProps> = ({ scrollContainerRef }) => {
           <span className="hidden sm:inline text-slate-400">
             • {formatUnitValue(activePage.widthPt, unit)} ×{' '}
             {formatUnitValue(activePage.heightPt, unit)}
+          </span>
+        )}
+
+        {lastSavedAt && (
+          <span className="hidden md:inline-flex items-center gap-1 text-emerald-600 font-medium ml-1">
+            <CheckCircle2 className="w-3 h-3" />
+            <span>{t(lang, 'savedLocally')}</span>
           </span>
         )}
       </div>
@@ -145,7 +156,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({ scrollContainerRef }) => {
           }`}
         >
           <PanelRight className="w-3.5 h-3.5" />
-          {alwaysShowLabels && <span>Properties</span>}
+          {alwaysShowLabels && <span>{t(lang, 'properties')}</span>}
         </button>
       </div>
     </footer>
