@@ -63,8 +63,12 @@ export interface TextElement extends BaseElement {
   type: 'text';
   text: string;
   fontFamily: FontFamilyKey;
+  /** Original font name detected from an imported PDF (preserved until user explicitly changes font) */
+  originalFontName?: string;
   fontSize: number; // pt
   bold: boolean;
+  /** Optional fine-grained CSS weight (400..900) preserved from original PDF font */
+  fontWeight?: number;
   italic: boolean;
   underline: boolean;
   color: string; // hex e.g. #111827
@@ -134,7 +138,11 @@ export interface DetectedTextBlock {
   height: number; // pt
   fontSize: number; // pt
   fontFamily: FontFamilyKey;
+  /** Clean real font family extracted from PDF font descriptor (e.g. "Calibri", "Georgia") */
+  originalFontName?: string;
   bold: boolean;
+  /** Fine-grained weight detected from PDF font (400..900) */
+  fontWeight?: number;
   italic: boolean;
 }
 

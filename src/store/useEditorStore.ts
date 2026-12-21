@@ -222,7 +222,16 @@ interface EditorState {
   deleteSelectedElement: () => void;
   duplicateSelectedElement: () => void;
   reorderElementZ: (pageId: string, elementId: string, direction: 'up' | 'down') => void;
-  replacePdfTextBlock: (pageId: string, block: DetectedTextBlock) => void;
+  replacePdfTextBlock: (
+    pageId: string,
+    block: DetectedTextBlock,
+    sampledStyle?: {
+      textColor?: string;
+      backgroundColor?: string;
+      visualBold?: boolean;
+      visualWeight?: number;
+    }
+  ) => void;
 
   // History
   undo: () => void;
@@ -417,6 +426,15 @@ export const useEditorStore = create<EditorState>((set, get) => {
         if (!target || target.type !== 'text') {
           return { textDefaults: nextDefaults };
         }
+        const elementPatch: Partial<TextElement> = { ...patch };
+        // Only clear an element's preserved original PDF font when the user explicitly selects a new font family!
+        if ('fontFamily' in patch) {
+          elementPatch.originalFontName = undefined;
+        }
+        // Keep numeric fontWeight synced when user explicitly toggles Bold
+        if ('bold' in patch) {
+          elementPatch.fontWeight = patch.bold ? 700 : 400;
+        }
         return {
           ...pushHistory(state),
           textDefaults: nextDefaults,
@@ -427,7 +445,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
                   ...p,
                   elements: p.elements.map((e) =>
                     e.id === state.selectedElementId && e.type === 'text'
-                      ? ({ ...e, ...patch } as TextElement)
+                      ? ({ ...e, ...elementPatch } as TextElement)
                       : e
                   ),
                 }
@@ -690,24 +708,32 @@ export const useEditorStore = create<EditorState>((set, get) => {
         }),
       })),
 
-    replacePdfTextBlock: (pageId, block) =>
+    replacePdfTextBlock: (pageId, block, sampledStyle) =>
       set((state) => {
+        const targetPage = state.pages.find((p) => p.id === pageId);
+        const maxAvailWidth = targetPage ? Math.max(48, targetPage.widthPt - block.x - 8) : block.width + 24;
+        const metaWeight = block.fontWeight ?? (block.bold ? 700 : 400);
+        const finalWeight = Math.max(metaWeight, sampledStyle?.visualWeight ?? 400);
+        const finalBold = block.bold || Boolean(sampledStyle?.visualBold) || finalWeight >= 600;
+
         const el: TextElement = {
           id: createId('el'),
           type: 'text',
           x: block.x,
           y: block.y,
-          width: Math.max(block.width + 12, 48),
+          width: Math.min(maxAvailWidth, Math.max(block.width + 24, block.width * 1.12, 48)),
           height: Math.max(block.height + 4, block.fontSize * 1.4),
           opacity: 1,
           text: block.text,
           fontFamily: block.fontFamily,
-          fontSize: clamp(Math.round(block.fontSize * 2) / 2, 7, 72),
-          bold: block.bold,
+          originalFontName: block.originalFontName,
+          fontSize: clamp(Math.round(block.fontSize * 10) / 10, 6, 144),
+          bold: finalBold,
+          fontWeight: finalWeight,
           italic: block.italic,
           underline: false,
-          color: '#0f172a',
-          backgroundColor: '#ffffff',
+          color: sampledStyle?.textColor ?? '#0f172a',
+          backgroundColor: sampledStyle?.backgroundColor ?? '#ffffff',
           align: 'left',
           lineHeight: 1.2,
           isPdfReplacement: true,

@@ -89,7 +89,12 @@ export const Ribbon: React.FC = () => {
 
   const activePage = pages.find((p) => p.id === activePageId) ?? pages[0];
   const selectedEl = activePage?.elements.find((e) => e.id === selectedElementId);
-  const activeTextStyle = selectedEl?.type === 'text' ? selectedEl : textDefaults;
+  const selectedTextEl = selectedEl?.type === 'text' ? selectedEl : null;
+  const activeTextStyle = selectedTextEl ?? textDefaults;
+  const roundedActiveSize = Math.round(activeTextStyle.fontSize * 10) / 10;
+  const sizeOptions = FONT_SIZES.includes(roundedActiveSize)
+    ? FONT_SIZES
+    : [...FONT_SIZES, roundedActiveSize].sort((a, b) => a - b);
 
   const toolBtnClass = (tool: ToolMode, emphasis = false) =>
     `inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
@@ -205,12 +210,23 @@ export const Ribbon: React.FC = () => {
             <div className="flex items-center gap-1.5 pr-2 border-r border-slate-200">
               <select
                 aria-label="Font family"
-                value={activeTextStyle.fontFamily}
-                onChange={(e) =>
-                  updateTextDefaults({ fontFamily: e.target.value as FontFamilyKey })
+                value={
+                  selectedTextEl?.originalFontName
+                    ? '__original__'
+                    : activeTextStyle.fontFamily
                 }
-                className="h-7 px-2 text-xs border border-slate-200 rounded-md bg-white text-slate-800 focus:outline-none focus:border-blue-500"
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === '__original__') return;
+                  updateTextDefaults({ fontFamily: val as FontFamilyKey });
+                }}
+                className="h-7 max-w-44 px-2 text-xs border border-slate-200 rounded-md bg-white text-slate-800 focus:outline-none focus:border-blue-500"
               >
+                {selectedTextEl?.originalFontName && (
+                  <option value="__original__">
+                    Original ({selectedTextEl.originalFontName})
+                  </option>
+                )}
                 <option value="helvetica">Sans (Helvetica)</option>
                 <option value="times">Serif (Times)</option>
                 <option value="courier">Mono (Courier)</option>
@@ -218,13 +234,13 @@ export const Ribbon: React.FC = () => {
 
               <select
                 aria-label="Font size"
-                value={Math.round(activeTextStyle.fontSize)}
+                value={roundedActiveSize}
                 onChange={(e) =>
                   updateTextDefaults({ fontSize: Number(e.target.value) })
                 }
-                className="h-7 w-16 px-1.5 text-xs border border-slate-200 rounded-md bg-white text-slate-800 focus:outline-none focus:border-blue-500"
+                className="h-7 w-18 px-1.5 text-xs border border-slate-200 rounded-md bg-white text-slate-800 focus:outline-none focus:border-blue-500"
               >
-                {FONT_SIZES.map((sz) => (
+                {sizeOptions.map((sz) => (
                   <option key={sz} value={sz}>
                     {sz} pt
                   </option>

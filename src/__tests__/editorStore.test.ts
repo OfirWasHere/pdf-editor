@@ -47,21 +47,26 @@ describe('useEditorStore', () => {
     expect(useEditorStore.getState().pages[0].heightPt).toBeCloseTo(beforeW, 1);
   });
 
-  it('replaces detected PDF text blocks and restores them on delete', () => {
+  it('replaces detected PDF text blocks, preserves original font until explicitly changed, and restores on delete', () => {
     const s = useEditorStore.getState();
     const pageId = s.pages[0].id;
-    s.replacePdfTextBlock(pageId, {
-      id: 'blk_1',
-      text: 'Original Invoice Total',
-      x: 100,
-      y: 200,
-      width: 160,
-      height: 18,
-      fontSize: 12,
-      fontFamily: 'helvetica',
-      bold: true,
-      italic: false,
-    });
+    s.replacePdfTextBlock(
+      pageId,
+      {
+        id: 'blk_1',
+        text: 'Original Invoice Total',
+        x: 100,
+        y: 200,
+        width: 160,
+        height: 18,
+        fontSize: 18.5,
+        fontFamily: 'times',
+        originalFontName: 'Georgia',
+        bold: true,
+        italic: false,
+      },
+      { textColor: '#1e3a8a', backgroundColor: '#f8fafc' }
+    );
 
     const after = useEditorStore.getState();
     expect(after.pages[0].replacedBlockIds).toContain('blk_1');
@@ -69,11 +74,33 @@ describe('useEditorStore', () => {
     expect(added?.type).toBe('text');
     if (added?.type === 'text') {
       expect(added.text).toBe('Original Invoice Total');
+      expect(added.originalFontName).toBe('Georgia');
+      expect(added.fontFamily).toBe('times');
+      expect(added.color).toBe('#1e3a8a');
+      expect(added.backgroundColor).toBe('#f8fafc');
       expect(added.isPdfReplacement).toBe(true);
-      expect(added.backgroundColor).toBe('#ffffff');
     }
 
-    after.deleteSelectedElement();
+    // Changing text or size or color must NOT overwrite originalFontName
+    after.updateTextDefaults({ fontSize: 20 });
+    const afterSizeChange = useEditorStore
+      .getState()
+      .pages[0].elements.find((e) => e.id === after.selectedElementId);
+    if (afterSizeChange?.type === 'text') {
+      expect(afterSizeChange.originalFontName).toBe('Georgia');
+    }
+
+    // Explicitly changing fontFamily clears originalFontName
+    useEditorStore.getState().updateTextDefaults({ fontFamily: 'courier' });
+    const afterFontChange = useEditorStore
+      .getState()
+      .pages[0].elements.find((e) => e.id === after.selectedElementId);
+    if (afterFontChange?.type === 'text') {
+      expect(afterFontChange.fontFamily).toBe('courier');
+      expect(afterFontChange.originalFontName).toBeUndefined();
+    }
+
+    useEditorStore.getState().deleteSelectedElement();
     expect(useEditorStore.getState().pages[0].replacedBlockIds).not.toContain('blk_1');
   });
 

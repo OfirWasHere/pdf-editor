@@ -40,6 +40,188 @@ const RESIZE_HANDLES: Array<{
   { dir: 'w', style: { top: '50%', left: -4, transform: 'translateY(-50%)' }, cursor: 'ew-resize' },
 ];
 
+function rgbToHex(r: number, g: number, b: number): string {
+  const toHex = (n: number) => clamp(Math.round(n), 0, 255).toString(16).padStart(2, '0');
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+
+/**
+ * Sample the exact background color, text ink color, and visual glyph stem boldness
+ * of a detected PDF text block directly from the rendered pdf.js canvas.
+ */
+function sampleBlockStyleFromCanvas(
+  canvas: HTMLCanvasElement | null,
+  block: DetectedTextBlock,
+  sourceWidthPt: number,
+  sourceHeightPt: number
+): {
+  textColor: string;
+  backgroundColor: string;
+  visualBold: boolean;
+  visualWeight: number;
+} {
+  const fallback = {
+    textColor: '#0f172a',
+    backgroundColor: '#ffffff',
+    visualBold: false,
+    visualWeight: 400,
+  };
+  if (!canvas || canvas.width < 2 || canvas.height < 2 || sourceWidthPt <= 0 || sourceHeightPt <= 0) {
+    return fallback;
+  }
+
+  try {
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return fallback;
+
+    const scaleX = canvas.width / sourceWidthPt;
+    const scaleY = canvas.height / sourceHeightPt;
+
+    const x0 = clamp(Math.floor(block.x * scaleX), 0, canvas.width - 1);
+    const y0 = clamp(Math.floor(block.y * scaleY), 0, canvas.height - 1);
+    const w = clamp(Math.ceil(block.width * scaleX), 1, canvas.width - x0);
+    const h = clamp(Math.ceil(block.height * scaleY), 1, canvas.height - y0);
+
+    const data = ctx.getImageData(x0, y0, w, h).data;
+
+    // 1. Estimate background color from outer perimeter pixels (quantized to 8-step buckets)
+    const bgBuckets = new Map<string, { count: number; r: number; g: number; b: number }>();
+    const addBgPixel = (px: number, py: number) => {
+      const idx = (py * w + px) * 4;
+      const r = data[idx];
+      const g = data[idx + 1];
+      const b = data[idx + 2];
+      const key = `${r >> 3}_${g >> 3}_${b >> 3}`;
+      const existing = bgBuckets.get(key);
+      if (existing) {
+        existing.count += 1;
+        existing.r += r;
+        existing.g += g;
+        existing.b += b;
+      } else {
+        bgBuckets.set(key, { count: 1, r, g, b });
+      }
+    };
+
+    for (let x = 0; x < w; x += 1) {
+      addBgPixel(x, 0);
+      addBgPixel(x, h - 1);
+    }
+    for (let y = 1; y < h - 1; y += 1) {
+      addBgPixel(0, y);
+      addBgPixel(w - 1, y);
+    }
+
+    let bestBg = { count: 0, r: 255, g: 255, b: 255 };
+    for (const bucket of bgBuckets.values()) {
+      if (bucket.count > bestBg.count) bestBg = bucket;
+    }
+    const bgR = bestBg.count > 0 ? bestBg.r / bestBg.count : 255;
+    const bgG = bestBg.count > 0 ? bestBg.g / bestBg.count : 255;
+    const bgB = bestBg.count > 0 ? bestBg.b / bestBg.count : 255;
+
+    // 2. Find foreground ink pixels that strongly contrast with the background
+    let bestInkScore = 0;
+    let inkR = 15;
+    let inkG = 23;
+    let inkB = 42;
+    let strongCount = 0;
+    let sumR = 0;
+    let sumG = 0;
+    let sumB = 0;
+
+    const step = Math.max(1, Math.floor(Math.sqrt((w * h) / 2500)));
+    for (let y = 0; y < h; y += step) {
+      for (let x = 0; x < w; x += step) {
+        const idx = (y * w + x) * 4;
+        const r = data[idx];
+        const g = data[idx + 1];
+        const b = data[idx + 2];
+        const dist = Math.hypot(r - bgR, g - bgG, b - bgB);
+        if (dist > 60 && dist > bestInkScore) {
+          bestInkScore = dist;
+          inkR = r;
+          inkG = g;
+          inkB = b;
+        }
+      }
+    }
+
+    if (bestInkScore > 60) {
+      for (let y = 0; y < h; y += step) {
+        for (let x = 0; x < w; x += step) {
+          const idx = (y * w + x) * 4;
+          const r = data[idx];
+          const g = data[idx + 1];
+          const b = data[idx + 2];
+          if (Math.hypot(r - inkR, g - inkG, b - inkB) < 45) {
+            sumR += r;
+            sumG += g;
+            sumB += b;
+            strongCount += 1;
+          }
+        }
+      }
+    }
+
+    const textColor =
+      strongCount > 0
+        ? rgbToHex(sumR / strongCount, sumG / strongCount, sumB / strongCount)
+        : fallback.textColor;
+
+    // 3. Measure median horizontal glyph stem thickness across middle scanlines to detect bold
+    // even when PDF metadata omits bold flags or uses faux-bold!
+    let visualBold = false;
+    let visualWeight = 400;
+    const renderedFontPx = block.fontSize * scaleY;
+    if (bestInkScore > 60 && renderedFontPx >= 12 && w >= 12 && h >= 8) {
+      const inkThreshold = bestInkScore * 0.45;
+      const runLengths: number[] = [];
+      const maxStemPx = Math.max(3, renderedFontPx * 0.35);
+      const yStart = Math.floor(h * 0.25);
+      const yEnd = Math.ceil(h * 0.75);
+      const yStep = Math.max(1, Math.floor((yEnd - yStart) / 14));
+
+      for (let y = yStart; y < yEnd; y += yStep) {
+        let run = 0;
+        for (let x = 0; x < w; x += 1) {
+          const idx = (y * w + x) * 4;
+          const dist = Math.hypot(data[idx] - bgR, data[idx + 1] - bgG, data[idx + 2] - bgB);
+          if (dist >= inkThreshold) {
+            run += 1;
+          } else if (run > 0) {
+            if (run <= maxStemPx) runLengths.push(run);
+            run = 0;
+          }
+        }
+        if (run > 0 && run <= maxStemPx) runLengths.push(run);
+      }
+
+      if (runLengths.length >= 12) {
+        runLengths.sort((a, b) => a - b);
+        const medianStemPx = runLengths[Math.floor(runLengths.length * 0.5)];
+        const stemRatio = medianStemPx / renderedFontPx;
+        if (stemRatio >= 0.155) {
+          visualBold = true;
+          visualWeight = 800;
+        } else if (stemRatio >= 0.118) {
+          visualBold = true;
+          visualWeight = 700;
+        }
+      }
+    }
+
+    return {
+      textColor,
+      backgroundColor: rgbToHex(bgR, bgG, bgB),
+      visualBold,
+      visualWeight,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
 interface PageViewProps {
   page: PageModel;
   pageNumber: number;
@@ -627,7 +809,13 @@ export const PageView: React.FC<PageViewProps> = ({
                       onPointerDown={(e) => e.stopPropagation()}
                       onClick={(e) => {
                         e.stopPropagation();
-                        replacePdfTextBlock(page.id, block);
+                        const sampled = sampleBlockStyleFromCanvas(
+                          canvasRef.current,
+                          block,
+                          sourceDisplayWidthPt,
+                          sourceDisplayHeightPt
+                        );
+                        replacePdfTextBlock(page.id, block, sampled);
                       }}
                       title={`Click to edit: "${block.text}"`}
                       className={`pointer-events-auto absolute transition-colors cursor-text rounded-[2px] ${
@@ -705,9 +893,9 @@ export const PageView: React.FC<PageViewProps> = ({
                       padding: el.isPdfReplacement
                         ? `${ptToPx(1, zoom)}px`
                         : `${ptToPx(4, zoom)}px`,
-                      fontFamily: cssFontFamily(el.fontFamily),
+                      fontFamily: cssFontFamily(el.fontFamily, el.originalFontName),
                       fontSize: ptToPx(el.fontSize, zoom),
-                      fontWeight: el.bold ? 700 : 400,
+                      fontWeight: el.fontWeight ?? (el.bold ? 700 : 400),
                       fontStyle: el.italic ? 'italic' : 'normal',
                       textDecoration: el.underline ? 'underline' : 'none',
                       color: el.color,
@@ -730,13 +918,16 @@ export const PageView: React.FC<PageViewProps> = ({
                         onBlur={() => setEditingElementId(null)}
                         onPointerDown={(e) => e.stopPropagation()}
                         placeholder="Type text…"
-                        className="w-full h-full resize-none bg-transparent outline-none select-text"
+                        className="block w-full h-full resize-none bg-transparent outline-none select-text p-0 m-0 border-0"
                         style={{
-                          font: 'inherit',
-                          color: 'inherit',
-                          textAlign: 'inherit',
-                          lineHeight: 'inherit',
-                          textDecoration: 'inherit',
+                          fontFamily: cssFontFamily(el.fontFamily, el.originalFontName),
+                          fontSize: ptToPx(el.fontSize, zoom),
+                          fontWeight: el.fontWeight ?? (el.bold ? 700 : 400),
+                          fontStyle: el.italic ? 'italic' : 'normal',
+                          color: el.color,
+                          textAlign: el.align,
+                          lineHeight: el.lineHeight,
+                          textDecoration: el.underline ? 'underline' : 'none',
                         }}
                       />
                     ) : (

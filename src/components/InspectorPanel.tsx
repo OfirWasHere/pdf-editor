@@ -362,17 +362,31 @@ export const InspectorPanel: React.FC = () => {
             <section className="space-y-2 pt-2 border-t border-slate-100">
               <h3 className="font-semibold text-slate-800">Text Style</h3>
               <select
-                value={selectedEl.fontFamily}
-                onChange={(e) =>
+                value={
+                  selectedEl.originalFontName
+                    ? '__original__'
+                    : selectedEl.fontFamily
+                }
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === '__original__') return;
                   updateElement(
                     activePage.id,
                     selectedEl.id,
-                    { fontFamily: e.target.value as FontFamilyKey },
+                    {
+                      fontFamily: val as FontFamilyKey,
+                      originalFontName: undefined,
+                    },
                     true
-                  )
-                }
+                  );
+                }}
                 className="w-full h-8 px-2 border border-slate-200 rounded-md bg-white"
               >
+                {selectedEl.originalFontName && (
+                  <option value="__original__">
+                    Original ({selectedEl.originalFontName})
+                  </option>
+                )}
                 <option value="helvetica">Sans (Helvetica)</option>
                 <option value="times">Serif (Times)</option>
                 <option value="courier">Mono (Courier)</option>

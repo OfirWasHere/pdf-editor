@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { PDFDocument } from 'pdf-lib';
 import {
+  cssFontFamily,
   editorRectToPdfRect,
   hexToRgbNormalized,
   ptToUnit,
   unitToPt,
 } from '../utils/units';
 import { exportDocumentToPdf } from '../pdf/pdfExporter';
+import { parsePdfFontDescriptor } from '../pdf/pdfLoader';
 import type { PageModel } from '../types/editor';
 
 describe('Unit & coordinate math', () => {
@@ -27,6 +29,68 @@ describe('Unit & coordinate math', () => {
   it('parses hex colors cleanly', () => {
     expect(hexToRgbNormalized('#ff0000')).toEqual({ r: 1, g: 0, b: 0 });
     expect(hexToRgbNormalized('#0f0')).toEqual({ r: 0, g: 1, b: 0 });
+  });
+
+  it('extracts real PDF font names, bold, numeric weight, faux-bold, and italic flags', () => {
+    expect(
+      parsePdfFontDescriptor('g_d0_f1', 'sans-serif', {
+        name: 'BCDEEE+Calibri-Bold',
+      })
+    ).toEqual({
+      fontFamily: 'helvetica',
+      originalFontName: 'Calibri',
+      bold: true,
+      fontWeight: 700,
+      italic: false,
+    });
+
+    expect(
+      parsePdfFontDescriptor('g_d0_f2', 'serif', {
+        name: 'ABCDEF+TimesNewRomanPS-BoldItalicMT',
+      })
+    ).toEqual({
+      fontFamily: 'times',
+      originalFontName: 'Times New Roman',
+      bold: true,
+      fontWeight: 700,
+      italic: true,
+    });
+
+    expect(
+      parsePdfFontDescriptor('g_d0_f3', 'sans-serif', {
+        name: 'XYZABC+OpenSans-SemiBold',
+      })
+    ).toEqual({
+      fontFamily: 'helvetica',
+      originalFontName: 'Open Sans',
+      bold: true,
+      fontWeight: 600,
+      italic: false,
+    });
+
+    expect(
+      parsePdfFontDescriptor('g_d0_f4', 'sans-serif', {
+        name: 'MNOPQR+Heebo-800',
+      })
+    ).toEqual({
+      fontFamily: 'helvetica',
+      originalFontName: 'Heebo',
+      bold: true,
+      fontWeight: 800,
+      italic: false,
+    });
+
+    expect(
+      parsePdfFontDescriptor('g_d0_f5', 'sans-serif', { name: 'ArialMT' }, true)
+    ).toEqual({
+      fontFamily: 'helvetica',
+      originalFontName: 'Arial',
+      bold: true,
+      fontWeight: 700,
+      italic: false,
+    });
+
+    expect(cssFontFamily('times', 'Georgia')).toContain('"Georgia"');
   });
 });
 

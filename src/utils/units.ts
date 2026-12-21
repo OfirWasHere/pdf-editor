@@ -71,16 +71,28 @@ export function hexToRgbNormalized(hex: string): { r: number; g: number; b: numb
   };
 }
 
-export function cssFontFamily(key: FontFamilyKey): string {
+export function cssFontFamily(key: FontFamilyKey, originalFontName?: string): string {
+  let fallback: string;
   switch (key) {
     case 'times':
-      return 'Georgia, "Times New Roman", Times, serif';
+      fallback = 'Georgia, "Times New Roman", Times, serif';
+      break;
     case 'courier':
-      return '"Courier New", Courier, monospace';
+      fallback = '"Courier New", Courier, monospace';
+      break;
     case 'helvetica':
     default:
-      return 'Inter, "Segoe UI", Arial, Helvetica, sans-serif';
+      fallback = 'Inter, "Segoe UI", Arial, Helvetica, sans-serif';
+      break;
   }
+
+  if (originalFontName && originalFontName.trim()) {
+    const clean = originalFontName.replace(/["']/g, '').trim();
+    if (clean) {
+      return `"${clean}", ${fallback}`;
+    }
+  }
+  return fallback;
 }
 
 let idCounter = 0;

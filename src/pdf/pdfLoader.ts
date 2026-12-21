@@ -119,21 +119,192 @@ export async function renderSourcePageToCanvas(
   return task;
 }
 
-function inferFontFamily(fontName: string): {
+interface PdfCommonFontObj {
+  name?: string;
+  loadedName?: string;
+  bold?: boolean;
+  italic?: boolean;
+  black?: boolean;
+  fallbackName?: string;
+  systemFontInfo?: {
+    css?: string;
+    loadedName?: string;
+    style?: string;
+  } | null;
+}
+
+const KNOWN_FONT_ALIASES: Array<[RegExp, string, FontFamilyKey]> = [
+  [/times\s*new\s*roman|timesnewroman/i, 'Times New Roman', 'times'],
+  [/^times/i, 'Times New Roman', 'times'],
+  [/georgia/i, 'Georgia', 'times'],
+  [/cambria/i, 'Cambria', 'times'],
+  [/garamond/i, 'Garamond', 'times'],
+  [/palatino/i, 'Palatino Linotype', 'times'],
+  [/david/i, 'David', 'times'],
+  [/frank\s*ruhl/i, 'Frank Ruhl Libre', 'times'],
+  [/courier\s*new|couriernew/i, 'Courier New', 'courier'],
+  [/^courier/i, 'Courier New', 'courier'],
+  [/consolas/i, 'Consolas', 'courier'],
+  [/menlo/i, 'Menlo', 'courier'],
+  [/monaco/i, 'Monaco', 'courier'],
+  [/jetbrains\s*mono/i, 'JetBrains Mono', 'courier'],
+  [/calibri/i, 'Calibri', 'helvetica'],
+  [/arial/i, 'Arial', 'helvetica'],
+  [/helvetica\s*neue/i, 'Helvetica Neue', 'helvetica'],
+  [/helvetica/i, 'Helvetica', 'helvetica'],
+  [/segoe\s*ui|segoeui/i, 'Segoe UI', 'helvetica'],
+  [/verdana/i, 'Verdana', 'helvetica'],
+  [/tahoma/i, 'Tahoma', 'helvetica'],
+  [/trebuchet/i, 'Trebuchet MS', 'helvetica'],
+  [/roboto/i, 'Roboto', 'helvetica'],
+  [/open\s*sans|opensans/i, 'Open Sans', 'helvetica'],
+  [/lato/i, 'Lato', 'helvetica'],
+  [/inter/i, 'Inter', 'helvetica'],
+  [/montserrat/i, 'Montserrat', 'helvetica'],
+  [/noto\s*sans/i, 'Noto Sans', 'helvetica'],
+  [/heebo/i, 'Heebo', 'helvetica'],
+  [/assistant/i, 'Assistant', 'helvetica'],
+  [/rubik/i, 'Rubik', 'helvetica'],
+];
+
+/**
+ * Parse a real PDF font descriptor (e.g. "BCDEEE+Calibri-Bold" or "TimesNewRomanPS-BoldItalicMT")
+ * into a clean display font name, PDF export base family, bold, numeric fontWeight, and italic flags.
+ */
+export function parsePdfFontDescriptor(
+  rawDescriptor: string,
+  styleFamily = '',
+  fontObj?: PdfCommonFontObj,
+  isFauxBold = false
+): {
   fontFamily: FontFamilyKey;
+  originalFontName?: string;
   bold: boolean;
+  fontWeight: number;
   italic: boolean;
 } {
-  const lower = fontName.toLowerCase();
-  const bold = lower.includes('bold') || lower.includes('black') || lower.includes('heavy');
-  const italic = lower.includes('italic') || lower.includes('oblique');
-  if (lower.includes('courier') || lower.includes('mono') || lower.includes('consolas')) {
-    return { fontFamily: 'courier', bold, italic };
+  // Strip 6-letter PDF subset prefix like "BCDEEE+"
+  const rawName = fontObj?.name || fontObj?.loadedName || rawDescriptor || '';
+  const stripped = rawName.replace(/^[A-Z]{6}\+/, '').trim();
+  const sysStyle = fontObj?.systemFontInfo?.style ?? '';
+
+  const combined = `${stripped} ${styleFamily} ${fontObj?.fallbackName ?? ''} ${sysStyle}`.toLowerCase();
+
+  // Detect exact weight tier (check ExtraBold/Black and SemiBold/DemiBold before generic Bold)
+  let fontWeight = 400;
+  if (fontObj?.black || /(black|heavy|ultrabold|ultra-bold|extrabold|extra-bold|\b800\b|\b900\b|[-_]800|[-_]900|w8|w9)/i.test(stripped)) {
+    fontWeight = 800;
+  } else if (/(semibold|semi-bold|demibold|demi-bold|demi|[-_]600|\b600\b|w6)/i.test(stripped)) {
+    fontWeight = 600;
+  } else if (
+    isFauxBold ||
+    fontObj?.bold ||
+    /bold/i.test(sysStyle) ||
+    /(bold|\bbd\b|,bold|[-_]700|\b700\b|w7|[-_]b$)/i.test(stripped)
+  ) {
+    fontWeight = 700;
+  } else if (/(medium|[-_]500|\b500\b|w5)/i.test(stripped)) {
+    fontWeight = 500;
   }
-  if (lower.includes('times') || lower.includes('serif') || lower.includes('georgia') || lower.includes('garamond')) {
-    return { fontFamily: 'times', bold, italic };
+
+  const bold = fontWeight >= 600;
+  const italic =
+    Boolean(fontObj?.italic) ||
+    /italic|oblique/i.test(sysStyle) ||
+    /(italic|oblique|slant|\bit\b|,italic|[-_]i$)/i.test(stripped);
+
+  // Check known real font names first
+  for (const [pattern, cleanName, familyKey] of KNOWN_FONT_ALIASES) {
+    if (pattern.test(stripped)) {
+      return {
+        fontFamily: familyKey,
+        originalFontName: cleanName,
+        bold,
+        fontWeight,
+        italic,
+      };
+    }
   }
-  return { fontFamily: 'helvetica', bold, italic };
+
+  // Fallback category from descriptor/style
+  let fontFamily: FontFamilyKey = 'helvetica';
+  if (
+    combined.includes('mono') ||
+    combined.includes('courier') ||
+    combined.includes('code') ||
+    combined.includes('consolas')
+  ) {
+    fontFamily = 'courier';
+  } else if (
+    (combined.includes('serif') && !combined.includes('sans-serif') && !combined.includes('sans')) ||
+    combined.includes('roman') ||
+    combined.includes('garamond') ||
+    combined.includes('georgia') ||
+    combined.includes('cambria')
+  ) {
+    fontFamily = 'times';
+  }
+
+  // Clean generic PDF font name (skip opaque pdf.js internal IDs like "g_d0_f1" or "CIDFont+F1")
+  let originalFontName: string | undefined;
+  if (
+    stripped &&
+    !/^g_d\d+_f\d+$/i.test(stripped) &&
+    !/^cidfont/i.test(stripped) &&
+    !/^f\d+$/i.test(stripped)
+  ) {
+    const cleaned = stripped
+      .replace(/[,_-](bolditalic|boldoblique|semibold|extrabold|ultrabold|demibold|bold|italic|oblique|regular|roman|medium|light|thin|black|heavy|mt|ps|std|pro|lt|\d{3}|w\d)$/gi, '')
+      .replace(/(BoldItalic|BoldOblique|SemiBold|ExtraBold|UltraBold|Bold|Italic|Oblique|Regular|Medium|Light|PSMT|MT|PS)$/g, '')
+      .replace(/[-_]+/g, ' ')
+      .replace(/([a-z])([A-Z])/g, '$1 $2')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (cleaned.length >= 2) {
+      originalFontName = cleaned;
+    }
+  }
+
+  return { fontFamily, originalFontName, bold, fontWeight, italic };
+}
+
+/**
+ * Safely await a PDF.js font object from page.commonObjs / page.objs.
+ * Required when pdf.js runs in a Web Worker, where commonObjs.has(id) may still be false
+ * immediately after getOperatorList() returns.
+ */
+async function resolveCommonFontObj(
+  page: PDFPageProxy,
+  fontName: string
+): Promise<PdfCommonFontObj | undefined> {
+  try {
+    if (page.commonObjs.has(fontName)) {
+      return page.commonObjs.get(fontName) as PdfCommonFontObj;
+    }
+    if (page.objs.has(fontName)) {
+      return page.objs.get(fontName) as PdfCommonFontObj;
+    }
+  } catch {
+    // Fall through to async callback wait
+  }
+
+  return new Promise<PdfCommonFontObj | undefined>((resolve) => {
+    let settled = false;
+    const finish = (val: PdfCommonFontObj | undefined) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(val);
+    };
+    const timer = setTimeout(() => finish(undefined), 600);
+    try {
+      page.commonObjs.get(fontName, (obj: unknown) => {
+        finish(obj as PdfCommonFontObj | undefined);
+      });
+    } catch {
+      finish(undefined);
+    }
+  });
 }
 
 interface RawSpan {
@@ -143,7 +314,11 @@ interface RawSpan {
   width: number;
   height: number;
   fontSize: number;
-  fontName: string;
+  fontFamily: FontFamilyKey;
+  originalFontName?: string;
+  bold: boolean;
+  fontWeight: number;
+  italic: boolean;
 }
 
 /**
@@ -163,8 +338,53 @@ export async function extractPageTextBlocks(
 
   const page = await entry.proxy.getPage(pageIndex + 1);
   const viewport = page.getViewport({ scale: 1 });
+
+  // Inspect operator list to populate commonObjs AND detect PDF faux-bold (setTextRenderingMode === 2: Fill+Stroke)
+  const fauxBoldFonts = new Set<string>();
+  try {
+    const opList = await page.getOperatorList();
+    let activeOpFont = '';
+    let textRenderMode = 0;
+    const OPS = pdfjsLib.OPS;
+    for (let i = 0; i < opList.fnArray.length; i += 1) {
+      const fn = opList.fnArray[i];
+      const args = opList.argsArray[i];
+      if (fn === OPS.setFont && Array.isArray(args) && typeof args[0] === 'string') {
+        activeOpFont = args[0];
+      } else if (fn === OPS.setTextRenderingMode && Array.isArray(args)) {
+        textRenderMode = Number(args[0]) || 0;
+      } else if (
+        (fn === OPS.showText || fn === OPS.showSpacedText) &&
+        activeOpFont &&
+        textRenderMode === 2
+      ) {
+        fauxBoldFonts.add(activeOpFont);
+      }
+    }
+  } catch {
+    // Operator list inspection is best-effort
+  }
+
   const textContent = await page.getTextContent();
-  const styles = textContent.styles as Record<string, { fontFamily?: string }> | undefined;
+  const styles = textContent.styles as
+    | Record<string, { fontFamily?: string; ascent?: number; descent?: number }>
+    | undefined;
+
+  // Collect all unique font names on this page and await their real descriptors asynchronously!
+  const uniqueFontNames = new Set<string>();
+  for (const item of textContent.items) {
+    if ('str' in item && item.str.trim() && item.fontName) {
+      uniqueFontNames.add(item.fontName);
+    }
+  }
+
+  const resolvedFonts = new Map<string, PdfCommonFontObj | undefined>();
+  await Promise.all(
+    Array.from(uniqueFontNames).map(async (fn) => {
+      const obj = await resolveCommonFontObj(page, fn);
+      resolvedFonts.set(fn, obj);
+    })
+  );
 
   const spans: RawSpan[] = [];
   for (const item of textContent.items) {
@@ -176,12 +396,25 @@ export async function extractPageTextBlocks(
     const tx = pdfjsLib.Util.transform(viewport.transform, item.transform);
     const fontSize = Math.max(6, Math.hypot(tx[2], tx[3]) || Math.hypot(tx[0], tx[1]) || 12);
     const x = tx[4];
-    // tx[5] is baseline in top-left coords; approximate top of glyph box
-    const yTop = tx[5] - fontSize * 0.85;
+    const styleObj = styles?.[item.fontName];
+    const ascentRatio =
+      styleObj?.ascent && styleObj.ascent > 0.4 && styleObj.ascent < 1.3
+        ? styleObj.ascent
+        : 0.85;
+    // tx[5] is baseline in top-left coords
+    const yTop = tx[5] - fontSize * ascentRatio;
     const width = Math.max(item.width || str.length * fontSize * 0.5, 4);
     const height = Math.max(item.height || fontSize * 1.2, fontSize * 1.15);
 
-    const styleFamily = styles?.[item.fontName]?.fontFamily ?? '';
+    const styleFamily = styleObj?.fontFamily ?? '';
+    const commonFontObj = resolvedFonts.get(item.fontName);
+    const parsedFont = parsePdfFontDescriptor(
+      item.fontName,
+      styleFamily,
+      commonFontObj,
+      fauxBoldFonts.has(item.fontName)
+    );
+
     spans.push({
       str,
       x,
@@ -189,7 +422,11 @@ export async function extractPageTextBlocks(
       width,
       height,
       fontSize,
-      fontName: `${item.fontName} ${styleFamily}`,
+      fontFamily: parsedFont.fontFamily,
+      originalFontName: parsedFont.originalFontName,
+      bold: parsedFont.bold,
+      fontWeight: parsedFont.fontWeight,
+      italic: parsedFont.italic,
     });
   }
 
@@ -209,7 +446,11 @@ export async function extractPageTextBlocks(
     right: number;
     bottom: number;
     fontSize: number;
-    fontName: string;
+    fontFamily: FontFamilyKey;
+    originalFontName?: string;
+    bold: boolean;
+    fontWeight: number;
+    italic: boolean;
   } | null = null;
 
   const flush = () => {
@@ -219,7 +460,6 @@ export async function extractPageTextBlocks(
       current = null;
       return;
     }
-    const fontMeta = inferFontFamily(current.fontName);
     blocks.push({
       id: `blk_${sourcePdfId}_${pageIndex}_${blocks.length}`,
       text: mergedText,
@@ -228,9 +468,11 @@ export async function extractPageTextBlocks(
       width: Math.max(24, current.right - current.x + 4),
       height: Math.max(current.fontSize * 1.25, current.bottom - current.y + 2),
       fontSize: Math.round(current.fontSize * 10) / 10,
-      fontFamily: fontMeta.fontFamily,
-      bold: fontMeta.bold,
-      italic: fontMeta.italic,
+      fontFamily: current.fontFamily,
+      originalFontName: current.originalFontName,
+      bold: current.bold,
+      fontWeight: current.fontWeight,
+      italic: current.italic,
     });
     current = null;
   };
@@ -244,8 +486,24 @@ export async function extractPageTextBlocks(
         right: s.x + s.width,
         bottom: s.yTop + s.height,
         fontSize: s.fontSize,
-        fontName: s.fontName,
+        fontFamily: s.fontFamily,
+        originalFontName: s.originalFontName,
+        bold: s.bold,
+        fontWeight: s.fontWeight,
+        italic: s.italic,
       };
+      continue;
+    }
+
+    // Detect double-struck faux-bold (identical text drawn twice within ~1.8pt offset)
+    const lastText = current.texts[current.texts.length - 1];
+    if (
+      lastText.trim() === s.str.trim() &&
+      Math.abs(s.x - current.x) < 2 &&
+      Math.abs(s.yTop - current.y) < 2
+    ) {
+      current.bold = true;
+      current.fontWeight = Math.max(current.fontWeight, 700);
       continue;
     }
 
@@ -253,8 +511,13 @@ export async function extractPageTextBlocks(
     const gap = s.x - current.right;
     const closeHorizontally = gap >= -s.fontSize * 0.5 && gap <= s.fontSize * 2.2;
     const similarSize = Math.abs(s.fontSize - current.fontSize) <= Math.max(2, current.fontSize * 0.25);
+    const sameFontStyle =
+      s.fontFamily === current.fontFamily &&
+      s.originalFontName === current.originalFontName &&
+      s.bold === current.bold &&
+      s.italic === current.italic;
 
-    if (sameLine && closeHorizontally && similarSize) {
+    if (sameLine && closeHorizontally && similarSize && sameFontStyle) {
       const needsSpace = gap > s.fontSize * 0.18 && !current.texts[current.texts.length - 1].endsWith(' ') && !s.str.startsWith(' ');
       if (needsSpace) current.texts.push(' ');
       current.texts.push(s.str);
@@ -262,6 +525,7 @@ export async function extractPageTextBlocks(
       current.y = Math.min(current.y, s.yTop);
       current.right = Math.max(current.right, s.x + s.width);
       current.bottom = Math.max(current.bottom, s.yTop + s.height);
+      current.fontWeight = Math.max(current.fontWeight, s.fontWeight);
     } else {
       flush();
       current = {
@@ -271,7 +535,11 @@ export async function extractPageTextBlocks(
         right: s.x + s.width,
         bottom: s.yTop + s.height,
         fontSize: s.fontSize,
-        fontName: s.fontName,
+        fontFamily: s.fontFamily,
+        originalFontName: s.originalFontName,
+        bold: s.bold,
+        fontWeight: s.fontWeight,
+        italic: s.italic,
       };
     }
   }
