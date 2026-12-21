@@ -138,28 +138,37 @@ describe('useEditorStore', () => {
     expect(useEditorStore.getState().pages[0].replacedBlockIds).not.toContain('blk_rtl');
   });
 
-  it('supports UI scale clamping, Easy Reading (Senior Mode), and resetting UI prefs', () => {
+  it('supports UI scale clamping, Dark/Light theme, Easy Reading (Senior Mode), and Reset All Settings', () => {
     const s = useEditorStore.getState();
-    s.updateUiPrefs({ uiScale: 220 });
+    s.updateUiPrefs({ uiScale: 220, theme: 'dark' });
     expect(useEditorStore.getState().uiPrefs.uiScale).toBe(160);
+    expect(useEditorStore.getState().uiPrefs.theme).toBe('dark');
 
     s.updateUiPrefs({ uiScale: 40 });
     expect(useEditorStore.getState().uiPrefs.uiScale).toBe(80);
 
+    useEditorStore.getState().setUnit('mm');
+    useEditorStore.getState().toggleInspector();
     useEditorStore.getState().applySeniorMode();
     const senior = useEditorStore.getState();
+    expect(senior.uiPrefs.theme).toBe('dark');
     expect(senior.uiPrefs.uiScale).toBe(135);
     expect(senior.uiPrefs.highContrast).toBe(true);
     expect(senior.uiPrefs.boldUiText).toBe(true);
     expect(senior.uiPrefs.alwaysShowLabels).toBe(true);
     expect(senior.textDefaults.fontSize).toBeGreaterThanOrEqual(16);
 
-    senior.resetUiPrefs();
-    expect(useEditorStore.getState().uiPrefs).toEqual({
+    senior.resetAllSettings();
+    const resetState = useEditorStore.getState();
+    expect(resetState.uiPrefs).toEqual({
+      theme: 'light',
       uiScale: 100,
       highContrast: false,
       boldUiText: false,
       alwaysShowLabels: false,
     });
+    expect(resetState.unit).toBe('px');
+    expect(resetState.showInspector).toBe(true);
+    expect(resetState.textDefaults.fontSize).toBe(12);
   });
 });

@@ -36,6 +36,11 @@ import {
 } from '../types/editor';
 import { ptToUnit, unitToPt } from '../utils/units';
 import { createImageElementFromFile } from '../utils/fileActions';
+import {
+  applyInlineCommandToActiveSelection,
+  hasInlineEditorTarget,
+  type InlineCommand,
+} from '../utils/richText';
 import { PageSizeMenu } from './PageSizeMenu';
 
 const TABS: Array<{ id: RibbonTab; label: string; accent?: string }> = [
@@ -80,6 +85,7 @@ export const Ribbon: React.FC = () => {
   const fitPageLengthToContent = useEditorStore((s) => s.fitPageLengthToContent);
   const setPageBackground = useEditorStore((s) => s.setPageBackground);
   const addElement = useEditorStore((s) => s.addElement);
+  const updateElement = useEditorStore((s) => s.updateElement);
   const deleteSelectedElement = useEditorStore((s) => s.deleteSelectedElement);
   const duplicateSelectedElement = useEditorStore((s) => s.duplicateSelectedElement);
   const pushToast = useEditorStore((s) => s.pushToast);
@@ -95,6 +101,27 @@ export const Ribbon: React.FC = () => {
   const sizeOptions = FONT_SIZES.includes(roundedActiveSize)
     ? FONT_SIZES
     : [...FONT_SIZES, roundedActiveSize].sort((a, b) => a - b);
+
+  // Try applying inline formatting ONLY to highlighted text if user is editing a text box;
+  // otherwise fall back to formatting the whole selected text box (or default style).
+  const applyTextFormat = (
+    cmd: InlineCommand,
+    fallbackPatch: Parameters<typeof updateTextDefaults>[0]
+  ) => {
+    if (selectedTextEl && hasInlineEditorTarget(selectedTextEl.id)) {
+      const res = applyInlineCommandToActiveSelection(cmd);
+      if (res) {
+        updateElement(
+          res.pageId,
+          res.elementId,
+          { richHtml: res.richHtml, text: res.text, styleModified: true },
+          true
+        );
+        return;
+      }
+    }
+    updateTextDefaults(fallbackPatch);
+  };
 
   const toolBtnClass = (tool: ToolMode, emphasis = false) =>
     `inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
@@ -207,7 +234,10 @@ export const Ribbon: React.FC = () => {
             </div>
 
             {/* Typography */}
-            <div className="flex items-center gap-1.5 pr-2 border-r border-slate-200">
+            <div
+              data-format-control="true"
+              className="flex items-center gap-1.5 pr-2 border-r border-slate-200"
+            >
               <select
                 aria-label="Font family"
                 value={
@@ -218,7 +248,10 @@ export const Ribbon: React.FC = () => {
                 onChange={(e) => {
                   const val = e.target.value;
                   if (val === '__original__') return;
-                  updateTextDefaults({ fontFamily: val as FontFamilyKey });
+                  applyTextFormat(
+                    { kind: 'fontFamily', family: val as FontFamilyKey },
+                    { fontFamily: val as FontFamilyKey }
+                  );
                 }}
                 className="h-7 max-w-44 px-2 text-xs border border-slate-200 rounded-md bg-white text-slate-800 focus:outline-none focus:border-blue-500"
               >
@@ -235,9 +268,10 @@ export const Ribbon: React.FC = () => {
               <select
                 aria-label="Font size"
                 value={roundedActiveSize}
-                onChange={(e) =>
-                  updateTextDefaults({ fontSize: Number(e.target.value) })
-                }
+                onChange={(e) => {
+                  const sz = Number(e.target.value);
+                  applyTextFormat({ kind: 'fontSize', pt: sz }, { fontSize: sz });
+                }}
                 className="h-7 w-18 px-1.5 text-xs border border-slate-200 rounded-md bg-white text-slate-800 focus:outline-none focus:border-blue-500"
               >
                 {sizeOptions.map((sz) => (
@@ -250,39 +284,49 @@ export const Ribbon: React.FC = () => {
               <div className="flex items-center gap-0.5 ml-1">
                 <button
                   type="button"
-                  onClick={() => updateTextDefaults({ bold: !activeTextStyle.bold })}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() =>
+                    applyTextFormat({ kind: 'bold' }, { bold: !activeTextStyle.bold })
+                  }
                   className={`p-1.5 rounded-md cursor-pointer ${
                     activeTextStyle.bold
                       ? 'bg-blue-100 text-blue-700'
                       : 'text-slate-700 hover:bg-slate-100'
                   }`}
-                  title="Bold (Ctrl+B)"
+                  title="Bold selected text (Ctrl+B)"
                 >
                   <Bold className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
-                  onClick={() => updateTextDefaults({ italic: !activeTextStyle.italic })}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() =>
+                    applyTextFormat({ kind: 'italic' }, { italic: !activeTextStyle.italic })
+                  }
                   className={`p-1.5 rounded-md cursor-pointer ${
                     activeTextStyle.italic
                       ? 'bg-blue-100 text-blue-700'
                       : 'text-slate-700 hover:bg-slate-100'
                   }`}
-                  title="Italic (Ctrl+I)"
+                  title="Italic selected text (Ctrl+I)"
                 >
                   <Italic className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
+                  onMouseDown={(e) => e.preventDefault()}
                   onClick={() =>
-                    updateTextDefaults({ underline: !activeTextStyle.underline })
+                    applyTextFormat(
+                      { kind: 'underline' },
+                      { underline: !activeTextStyle.underline }
+                    )
                   }
                   className={`p-1.5 rounded-md cursor-pointer ${
                     activeTextStyle.underline
                       ? 'bg-blue-100 text-blue-700'
                       : 'text-slate-700 hover:bg-slate-100'
                   }`}
-                  title="Underline (Ctrl+U)"
+                  title="Underline selected text (Ctrl+U)"
                 >
                   <Underline className="w-3.5 h-3.5" />
                 </button>
@@ -290,20 +334,28 @@ export const Ribbon: React.FC = () => {
 
               <label
                 className="flex items-center gap-1 px-1.5 py-1 rounded-md hover:bg-slate-100 cursor-pointer"
-                title="Text color"
+                title="Text color (applies to selected text)"
               >
                 <span className="text-xs font-bold text-slate-700">A</span>
                 <input
                   type="color"
                   value={activeTextStyle.color}
-                  onChange={(e) => updateTextDefaults({ color: e.target.value })}
+                  onChange={(e) =>
+                    applyTextFormat(
+                      { kind: 'color', value: e.target.value },
+                      { color: e.target.value }
+                    )
+                  }
                   className="w-4 h-4 border-0 p-0 bg-transparent cursor-pointer"
                 />
               </label>
             </div>
 
             {/* Alignment */}
-            <div className="flex items-center gap-0.5 pr-2 border-r border-slate-200">
+            <div
+              data-format-control="true"
+              className="flex items-center gap-0.5 pr-2 border-r border-slate-200"
+            >
               {(['left', 'center', 'right'] as const).map((align) => {
                 const Icon =
                   align === 'left'
@@ -315,6 +367,7 @@ export const Ribbon: React.FC = () => {
                   <button
                     key={align}
                     type="button"
+                    onMouseDown={(e) => e.preventDefault()}
                     onClick={() => updateTextDefaults({ align })}
                     className={`p-1.5 rounded-md cursor-pointer ${
                       activeTextStyle.align === align

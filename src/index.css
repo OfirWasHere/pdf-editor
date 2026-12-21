@@ -69,3 +69,125 @@ html[data-high-contrast='true'] select:focus-visible {
   outline-offset: 2px;
 }
 
+/* Dark Mode for UI Chrome — PDF page surfaces ([data-pdf-page="true"]) always keep true paper/PDF colors */
+html[data-theme='dark'] body {
+  background-color: #0b1120;
+  color: #e2e8f0;
+}
+
+html[data-theme='dark'] header {
+  background-color: #020617 !important;
+  border-color: #1e293b !important;
+}
+
+html[data-theme='dark'] main {
+  background-color: #0f172a !important;
+}
+
+html[data-theme='dark'] aside,
+html[data-theme='dark'] footer,
+html[data-theme='dark'] [role='dialog'] {
+  background-color: #111827 !important;
+  color: #e2e8f0 !important;
+  border-color: #1f2937 !important;
+}
+
+html[data-theme='dark'] .bg-white:not([data-pdf-page='true']):not([data-pdf-page='true'] *) {
+  background-color: #111827 !important;
+}
+
+html[data-theme='dark'] .bg-slate-50:not([data-pdf-page='true']):not([data-pdf-page='true'] *),
+html[data-theme='dark'] .bg-slate-50\/50:not([data-pdf-page='true']):not([data-pdf-page='true'] *) {
+  background-color: #0f172a !important;
+}
+
+html[data-theme='dark'] .bg-slate-100:not([data-pdf-page='true']):not([data-pdf-page='true'] *) {
+  background-color: #1e293b !important;
+}
+
+html[data-theme='dark'] .bg-slate-200\/80:not([data-pdf-page='true']):not([data-pdf-page='true'] *) {
+  background-color: #0f172a !important;
+}
+
+html[data-theme='dark'] .text-slate-900:not([data-pdf-page='true']):not([data-pdf-page='true'] *),
+html[data-theme='dark'] .text-slate-800:not([data-pdf-page='true']):not([data-pdf-page='true'] *) {
+  color: #f1f5f9 !important;
+}
+
+html[data-theme='dark'] .text-slate-700:not([data-pdf-page='true']):not([data-pdf-page='true'] *),
+html[data-theme='dark'] .text-slate-600:not([data-pdf-page='true']):not([data-pdf-page='true'] *) {
+  color: #cbd5e1 !important;
+}
+
+html[data-theme='dark'] .text-slate-500:not([data-pdf-page='true']):not([data-pdf-page='true'] *),
+html[data-theme='dark'] .text-slate-400:not([data-pdf-page='true']):not([data-pdf-page='true'] *) {
+  color: #94a3b8 !important;
+}
+
+html[data-theme='dark'] .border-slate-100:not([data-pdf-page='true']):not([data-pdf-page='true'] *),
+html[data-theme='dark'] .border-slate-200:not([data-pdf-page='true']):not([data-pdf-page='true'] *),
+html[data-theme='dark'] .border-slate-200\/80:not([data-pdf-page='true']):not([data-pdf-page='true'] *),
+html[data-theme='dark'] .border-slate-300:not([data-pdf-page='true']):not([data-pdf-page='true'] *) {
+  border-color: #334155 !important;
+}
+
+html[data-theme='dark'] .bg-blue-50:not([data-pdf-page='true']):not([data-pdf-page='true'] *),
+html[data-theme='dark'] .bg-blue-50\/70:not([data-pdf-page='true']):not([data-pdf-page='true'] *),
+html[data-theme='dark'] .bg-blue-50\/40:not([data-pdf-page='true']):not([data-pdf-page='true'] *),
+html[data-theme='dark'] .bg-blue-50\/30:not([data-pdf-page='true']):not([data-pdf-page='true'] *),
+html[data-theme='dark'] .bg-blue-100:not([data-pdf-page='true']):not([data-pdf-page='true'] *) {
+  background-color: #172554 !important;
+}
+
+html[data-theme='dark'] .text-blue-700:not([data-pdf-page='true']):not([data-pdf-page='true'] *),
+html[data-theme='dark'] .text-blue-800:not([data-pdf-page='true']):not([data-pdf-page='true'] *),
+html[data-theme='dark'] .text-blue-900:not([data-pdf-page='true']):not([data-pdf-page='true'] *) {
+  color: #93c5fd !important;
+}
+
+html[data-theme='dark'] .bg-amber-50:not([data-pdf-page='true']):not([data-pdf-page='true'] *) {
+  background-color: #451a03 !important;
+  border-color: #92400e !important;
+}
+
+html[data-theme='dark'] .text-amber-800:not([data-pdf-page='true']):not([data-pdf-page='true'] *),
+html[data-theme='dark'] .text-amber-900:not([data-pdf-page='true']):not([data-pdf-page='true'] *) {
+  color: #fde68a !important;
+}
+
+html[data-theme='dark'] .bg-rose-50:not([data-pdf-page='true']):not([data-pdf-page='true'] *) {
+  background-color: #4c0519 !important;
+  border-color: #9f1239 !important;
+}
+
+html[data-theme='dark'] .text-rose-600:not([data-pdf-page='true']):not([data-pdf-page='true'] *),
+html[data-theme='dark'] .text-rose-700:not([data-pdf-page='true']):not([data-pdf-page='true'] *) {
+  color: #fda4af !important;
+}
+
+html[data-theme='dark'] input:not([type='color']):not([type='range']):not([data-pdf-page='true'] *),
+html[data-theme='dark'] select:not([data-pdf-page='true'] *) {
+  background-color: #1e293b !important;
+  color: #f1f5f9 !important;
+  border-color: #475569 !important;
+}
+
+html[data-theme='dark'] kbd {
+  background-color: #1e293b !important;
+  color: #f1f5f9 !important;
+  border-color: #475569 !important;
+}
+
+html[data-theme='dark'] .hover\:bg-slate-100:hover:not([data-pdf-page='true'] *),
+html[data-theme='dark'] .hover\:bg-slate-200:hover:not([data-pdf-page='true'] *),
+html[data-theme='dark'] .hover\:bg-slate-50:hover:not([data-pdf-page='true'] *) {
+  background-color: #1e293b !important;
+}
+
+html[data-theme='dark'][data-high-contrast='true'] .text-slate-400:not([data-pdf-page='true'] *),
+html[data-theme='dark'][data-high-contrast='true'] .text-slate-500:not([data-pdf-page='true'] *),
+html[data-theme='dark'][data-high-contrast='true'] .text-slate-600:not([data-pdf-page='true'] *) {
+  color: #f8fafc !important;
+}
+
+

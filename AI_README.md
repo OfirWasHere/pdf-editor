@@ -47,6 +47,7 @@ src/
 │   └── editor.ts               # Core types: PageModel, PageElement union, DetectedTextBlock, PAGE_PRESETS
 ├── utils/
 │   ├── units.ts                # pt/mm/in/px math, PT_TO_PX (96/72), editorRectToPdfRect, hexToRgbNormalized, cssFontFamily
+│   ├── richText.ts             # Selection-only inline rich formatting (bold/italic/underline/color/size/font), HTML sanitizer, styled-run parser for PDF export
 │   ├── webFonts.ts             # Lazy Google Fonts loader when imported PDFs use web fonts (Heebo, Assistant, Rubik, Open Sans, etc.)
 │   └── fileActions.ts          # Browser file open/merge/image-insert/download-PDF orchestration
 ├── pdf/
@@ -62,6 +63,7 @@ src/
 │   ├── PageSizeMenu.tsx        # Popover menu with target page selector, px/mm/in/pt width & height inputs, presets, and Return to Original Size
 │   ├── PageThumbnails.tsx      # Left sidebar: lazy thumbnail canvases, drag-to-reorder, rotate/dup/delete
 │   ├── CanvasWorkspace.tsx     # Scroll stage, full-window drag & drop overlay, Ctrl+Wheel zoom, keyboard shortcuts
+│   ├── RichTextBox.tsx         # ContentEditable inline rich text box with per-selection formatting & dynamic zoom --pt-px scaling
 │   ├── PageView.tsx            # Single page: lazy pdf.js canvas, margin guides, instant click-to-edit text (user + PDF), bottom length & right width handles
 │   ├── InspectorPanel.tsx      # Right panel: element properties OR page selector + width/length/reset-to-original/margins/background
 │   ├── StatusBar.tsx           # Bottom bar: page X of Y, dimensions, panel toggles, Fit Width, zoom slider
@@ -119,7 +121,8 @@ src/
 - [x] Editing tools: Select/Move/8-handle Resize, Add Text Box with inline editing & typography controls, Acrobat-style "Edit Existing PDF Text", Whiteout/Cover, Highlight (4 colors), Shapes (Rect, Ellipse, Line), Freehand Draw/Signature, Insert Image
 - [x] Lossless `.pdf` export preserving imported vectors + custom page dimensions + all overlays
 - [x] Undo/Redo (60-step stack) + full Word & Acrobat keyboard shortcuts (`Ctrl+B/I/U`, `Ctrl+[/]`, `Ctrl+Shift+L/E/R`, `V/T/H/W/D`, `Ctrl+Enter`, `Ctrl+S/Z/Y/D`, `Ctrl++/-/0`, Arrow nudge, `Esc`, `Ctrl+/` or `?`) + **Shortcuts Cheat Sheet Modal** (`ShortcutsModal.tsx`)
-- [x] **Display & Accessibility Options (`OptionsModal.tsx`)**: Root `rem`-based UI scaling (`80%–160%`, presets for Compact 85%, Standard 100%, Large 120%, Extra Large 140%) that scales all UI chrome without distorting physical PDF page dimensions, one-click **Easy Reading (Senior Mode)** preset, High Contrast mode, Bold UI text, Always Show Button Labels, Default Document Font Size, panel visibility toggles, persisted in `localStorage` (`pdf-studio-ui-prefs-v1`)
+- [x] **Inline Selection-Only Rich Formatting (`RichTextBox.tsx`, `richText.ts`)**: Highlighting text inside any box and pressing `Ctrl+B/I/U`, `Ctrl+[/]`, or using Ribbon Bold/Italic/Underline/Color/Font/Size formats **only the selected substring** (not the whole box!), with full mixed-run HiDPI export in `pdfExporter.ts`
+- [x] **Display & Accessibility Options (`OptionsModal.tsx`)**: **Light Mode / Dark Mode** (`data-theme` on `<html>`, keeping `[data-pdf-page="true"]` paper colors untouched), root `rem`-based UI scaling (`80%–160%`), one-click **Easy Reading (Senior Mode)**, High Contrast, Bold UI text, Always Show Button Labels, Default Document Font Size, panel toggles, persisted in `localStorage` (`pdf-studio-ui-prefs-v1`), plus full **Reset All Settings** (`resetAllSettings`)
 - [x] Unit tests (`vitest`) for unit math, Zustand store (resize/reset/UI prefs/undo-redo), & end-to-end PDF export + extended imported page resizing
 - [x] `AI_README.md` & `README.md`
 

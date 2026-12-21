@@ -16,14 +16,15 @@ export const App: React.FC = () => {
   const setActivePageId = useEditorStore((s) => s.setActivePageId);
   const uiPrefs = useEditorStore((s) => s.uiPrefs);
 
-  // Sync UI scale & accessibility flags to <html> so all rem-based UI chrome scales cleanly
+  // Sync UI theme, scale & accessibility flags to <html> so all rem-based UI chrome scales cleanly
   // without distorting physical PDF page dimensions or export coordinates
   useEffect(() => {
     const root = document.documentElement;
     root.style.fontSize = `${(16 * uiPrefs.uiScale) / 100}px`;
+    root.dataset.theme = uiPrefs.theme;
     root.dataset.highContrast = String(uiPrefs.highContrast);
     root.dataset.boldUi = String(uiPrefs.boldUiText);
-  }, [uiPrefs.uiScale, uiPrefs.highContrast, uiPrefs.boldUiText]);
+  }, [uiPrefs.theme, uiPrefs.uiScale, uiPrefs.highContrast, uiPrefs.boldUiText]);
 
   const registerPageNode = useCallback((pageId: string, node: HTMLDivElement | null) => {
     if (node) {

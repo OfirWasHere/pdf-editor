@@ -23,10 +23,22 @@ const MAX_HISTORY = 60;
 const UI_PREFS_STORAGE_KEY = 'pdf-studio-ui-prefs-v1';
 
 export const DEFAULT_UI_PREFS: UiPreferences = {
+  theme: 'light',
   uiScale: 100,
   highContrast: false,
   boldUiText: false,
   alwaysShowLabels: false,
+};
+
+const DEFAULT_TEXT_DEFAULTS: TextDefaults = {
+  fontFamily: 'helvetica',
+  fontSize: 12,
+  bold: false,
+  italic: false,
+  underline: false,
+  color: '#0f172a',
+  backgroundColor: 'transparent',
+  align: 'left',
 };
 
 function loadUiPrefs(): UiPreferences {
@@ -38,6 +50,7 @@ function loadUiPrefs(): UiPreferences {
     if (!raw) return { ...DEFAULT_UI_PREFS };
     const parsed = JSON.parse(raw) as Partial<UiPreferences>;
     return {
+      theme: parsed.theme === 'dark' ? 'dark' : 'light',
       uiScale: clamp(Number(parsed.uiScale) || 100, 80, 160),
       highContrast: Boolean(parsed.highContrast),
       boldUiText: Boolean(parsed.boldUiText),
@@ -190,6 +203,7 @@ interface EditorState {
   updateUiPrefs: (patch: Partial<UiPreferences>) => void;
   applySeniorMode: () => void;
   resetUiPrefs: () => void;
+  resetAllSettings: () => void;
   updateTextDefaults: (patch: Partial<TextDefaults>) => void;
   setDrawColor: (color: string) => void;
   setDrawWidth: (width: number) => void;
@@ -430,6 +444,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
     applySeniorMode: () =>
       set((state) => {
         const next: UiPreferences = {
+          theme: state.uiPrefs.theme,
           uiScale: 135,
           highContrast: true,
           boldUiText: true,
@@ -449,6 +464,22 @@ export const useEditorStore = create<EditorState>((set, get) => {
       const next = { ...DEFAULT_UI_PREFS };
       saveUiPrefs(next);
       set({ uiPrefs: next });
+    },
+
+    resetAllSettings: () => {
+      const next = { ...DEFAULT_UI_PREFS };
+      saveUiPrefs(next);
+      set({
+        uiPrefs: next,
+        textDefaults: { ...DEFAULT_TEXT_DEFAULTS },
+        unit: 'px',
+        showThumbnails: true,
+        showInspector: true,
+        showMargins: true,
+        drawColor: '#1d4ed8',
+        drawWidth: 2,
+        highlightColor: '#fde047',
+      });
     },
 
     updateTextDefaults: (patch) =>

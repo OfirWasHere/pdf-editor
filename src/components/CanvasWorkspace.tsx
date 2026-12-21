@@ -7,6 +7,7 @@ import {
   exportCurrentDocument,
   openPdfFile,
 } from '../utils/fileActions';
+import { applyInlineCommandToActiveSelection } from '../utils/richText';
 import { PT_TO_PX } from '../utils/units';
 
 interface CanvasWorkspaceProps {
@@ -94,33 +95,65 @@ export const CanvasWorkspace: React.FC<CanvasWorkspaceProps> = ({
 
       if (mod && (selectedText || isEditorTextArea)) {
         const currentStyle = selectedText ?? state.textDefaults;
+        const commitInline = (
+          res: { pageId: string; elementId: string; richHtml: string; text: string } | null
+        ): boolean => {
+          if (!res) return false;
+          state.updateElement(
+            res.pageId,
+            res.elementId,
+            { richHtml: res.richHtml, text: res.text, styleModified: true },
+            true
+          );
+          return true;
+        };
+
         if (key === 'b' && !e.shiftKey) {
           e.preventDefault();
+          if (isEditorTextArea && commitInline(applyInlineCommandToActiveSelection({ kind: 'bold' }))) {
+            return;
+          }
           state.updateTextDefaults({ bold: !currentStyle.bold });
           return;
         }
         if (key === 'i' && !e.shiftKey) {
           e.preventDefault();
+          if (isEditorTextArea && commitInline(applyInlineCommandToActiveSelection({ kind: 'italic' }))) {
+            return;
+          }
           state.updateTextDefaults({ italic: !currentStyle.italic });
           return;
         }
         if (key === 'u' && !e.shiftKey) {
           e.preventDefault();
+          if (isEditorTextArea && commitInline(applyInlineCommandToActiveSelection({ kind: 'underline' }))) {
+            return;
+          }
           state.updateTextDefaults({ underline: !currentStyle.underline });
           return;
         }
         if (e.key === ']' || (e.shiftKey && (e.key === '>' || e.key === '.'))) {
           e.preventDefault();
-          state.updateTextDefaults({
-            fontSize: Math.min(144, Math.round(currentStyle.fontSize) + 2),
-          });
+          const nextPt = Math.min(144, Math.round(currentStyle.fontSize) + 2);
+          if (
+            isEditorTextArea &&
+            commitInline(applyInlineCommandToActiveSelection({ kind: 'fontSize', pt: nextPt }))
+          ) {
+            return;
+          }
+          state.updateTextDefaults({ fontSize: nextPt });
           return;
         }
         if (e.key === '[' || (e.shiftKey && (e.key === '<' || e.key === ','))) {
           e.preventDefault();
-          state.updateTextDefaults({
-            fontSize: Math.max(6, Math.round(currentStyle.fontSize) - 2),
-          });
+          const nextPt = Math.max(6, Math.round(currentStyle.fontSize) - 2);
+          if (
+            isEditorTextArea &&
+            commitInline(applyInlineCommandToActiveSelection({ kind: 'fontSize', pt: nextPt }))
+          ) {
+            return;
+          }
+          state.updateTextDefaults({ fontSize: nextPt });
           return;
         }
         if (e.shiftKey && key === 'l') {

@@ -14,7 +14,8 @@ import type {
   ShapeElement,
   TextElement,
 } from '../types/editor';
-import { cssFontFamily, editorRectToPdfRect, hexToRgbNormalized } from '../utils/units';
+import { editorRectToPdfRect, hexToRgbNormalized } from '../utils/units';
+import { parseRichHtmlToRuns, type StyledRun } from '../utils/richText';
 import { getSourcePdfBytes } from './pdfLoader';
 
 type FontCache = Record<string, PDFFont>;
@@ -137,8 +138,9 @@ function canFontEncodeText(text: string, font: PDFFont): boolean {
 }
 
 /**
- * Render non-WinAnsi text (e.g. Hebrew, Arabic, Unicode bullets "•", custom web/system fonts)
- * onto a crisp 3x HiDPI offscreen canvas PNG so exported PDFs preserve exact font, RTL, weight, and glyphs.
+ * Render rich inline formatted text (mixed bold/italic/underline/colors/sizes) OR non-WinAnsi text
+ * (Hebrew, Arabic, Unicode bullets "•", preserved custom PDF fonts) onto a crisp 3x HiDPI PNG
+ * so exported PDFs preserve exact inline formatting, RTL, weight, and glyphs.
  */
 function rasterizeUnicodeTextToPngBytes(el: TextElement): Uint8Array | null {
   if (typeof document === 'undefined') return null;
@@ -156,61 +158,113 @@ function rasterizeUnicodeTextToPngBytes(el: TextElement): Uint8Array | null {
   ctx.clearRect(0, 0, widthPx, heightPx);
   ctx.scale(scale, scale);
 
-  const fontSizePx = el.fontSize * pxPerPt;
-  const weight = el.fontWeight ?? (el.bold ? 700 : 400);
-  const style = el.italic ? 'italic' : 'normal';
-  const family = cssFontFamily(el.fontFamily, el.originalFontName, el.originalCssFont);
-
-  ctx.font = `${style} ${weight} ${fontSizePx}px ${family}`;
-  ctx.fillStyle = el.color;
-  ctx.textBaseline = 'top';
-  ctx.direction = el.direction ?? 'inherit';
-  ctx.textAlign = el.align;
-
   const boxWidthPx = el.width * pxPerPt;
   const padX = el.isPdfReplacement ? 0 : 4 * pxPerPt;
   const padTop = el.isPdfReplacement ? 0 : 4 * pxPerPt;
   const maxLineWidth = Math.max(10, boxWidthPx - padX * 2);
-  const lineStepPx = fontSizePx * (el.lineHeight || 1.2);
+  const isRtl = el.direction === 'rtl';
 
-  // Word-wrap paragraphs using browser canvas metrics
-  const wrappedLines: string[] = [];
-  for (const para of el.text.replace(/\r\n/g, '\n').split('\n')) {
-    if (!para) {
-      wrappedLines.push('');
-      continue;
-    }
-    const words = para.split(' ');
-    let cur = '';
-    for (const word of words) {
-      const cand = cur ? `${cur} ${word}` : word;
-      if (ctx.measureText(cand).width <= maxLineWidth || !cur) {
-        cur = cand;
-      } else {
-        wrappedLines.push(cur);
-        cur = word;
-      }
-    }
-    if (cur) wrappedLines.push(cur);
+  const runs = parseRichHtmlToRuns(el);
+
+  const applyRunFont = (run: StyledRun) => {
+    const sizePx = run.fontSizePt * pxPerPt;
+    const style = run.italic ? 'italic' : 'normal';
+    ctx.font = `${style} ${run.fontWeight} ${sizePx}px ${run.fontFamilyCss}`;
+    return sizePx;
+  };
+
+  // Tokenize runs into words/spaces while preserving style per token, then wrap into lines
+  interface Segment {
+    run: StyledRun;
+    text: string;
+    width: number;
+    sizePx: number;
   }
 
-  let drawX = padX;
-  if (el.align === 'center') drawX = boxWidthPx / 2;
-  else if (el.align === 'right') drawX = boxWidthPx - padX;
+  const lines: Segment[][] = [[]];
+  let curLineWidth = 0;
 
-  for (let i = 0; i < wrappedLines.length; i += 1) {
-    const line = wrappedLines[i];
-    if (!line) continue;
-    const drawY = padTop + i * lineStepPx;
-    ctx.fillText(line, drawX, drawY);
-
-    if (el.underline) {
-      const m = ctx.measureText(line);
-      let ux = drawX;
-      if (el.align === 'center') ux = drawX - m.width / 2;
-      else if (el.align === 'right') ux = drawX - m.width;
-      ctx.fillRect(ux, drawY + fontSizePx * 0.96, m.width, Math.max(1, fontSizePx * 0.06));
+  for (const run of runs) {
+    if (run.isNewline) {
+      lines.push([]);
+      curLineWidth = 0;
+      continue;
     }
+    const sizePx = applyRunFont(run);
+    const parts = run.text.split(/(\s+)/);
+    for (const part of parts) {
+      if (!part) continue;
+      if (part.includes('\n')) {
+        lines.push([]);
+        curLineWidth = 0;
+        continue;
+      }
+      const w = ctx.measureText(part).width;
+      const curLine = lines[lines.length - 1];
+      if (curLine.length > 0 && curLineWidth + w > maxLineWidth && part.trim()) {
+        lines.push([{ run, text: part, width: w, sizePx }]);
+        curLineWidth = w;
+      } else {
+        curLine.push({ run, text: part, width: w, sizePx });
+        curLineWidth += w;
+      }
+    }
+  }
+
+  ctx.textBaseline = 'top';
+  ctx.direction = isRtl ? 'rtl' : 'ltr';
+
+  let cursorY = padTop;
+  for (const line of lines) {
+    const maxSizePx = line.reduce((m, seg) => Math.max(m, seg.sizePx), el.fontSize * pxPerPt);
+    const totalLineWidth = line.reduce((s, seg) => s + seg.width, 0);
+
+    if (!isRtl) {
+      let drawX = padX;
+      if (el.align === 'center') drawX = (boxWidthPx - totalLineWidth) / 2;
+      else if (el.align === 'right') drawX = boxWidthPx - padX - totalLineWidth;
+
+      ctx.textAlign = 'left';
+      for (const seg of line) {
+        applyRunFont(seg.run);
+        ctx.fillStyle = seg.run.color;
+        const yOffset = maxSizePx - seg.sizePx;
+        ctx.fillText(seg.text, drawX, cursorY + yOffset);
+        if (seg.run.underline && seg.text.trim()) {
+          ctx.fillRect(
+            drawX,
+            cursorY + yOffset + seg.sizePx * 0.96,
+            seg.width,
+            Math.max(1, seg.sizePx * 0.06)
+          );
+        }
+        drawX += seg.width;
+      }
+    } else {
+      // RTL: lay out visual runs starting from the right edge moving leftward
+      let drawRightX = boxWidthPx - padX;
+      if (el.align === 'center') drawRightX = (boxWidthPx + totalLineWidth) / 2;
+      else if (el.align === 'left') drawRightX = padX + totalLineWidth;
+
+      ctx.textAlign = 'right';
+      for (const seg of line) {
+        applyRunFont(seg.run);
+        ctx.fillStyle = seg.run.color;
+        const yOffset = maxSizePx - seg.sizePx;
+        ctx.fillText(seg.text, drawRightX, cursorY + yOffset);
+        if (seg.run.underline && seg.text.trim()) {
+          ctx.fillRect(
+            drawRightX - seg.width,
+            cursorY + yOffset + seg.sizePx * 0.96,
+            seg.width,
+            Math.max(1, seg.sizePx * 0.06)
+          );
+        }
+        drawRightX -= seg.width;
+      }
+    }
+
+    cursorY += maxSizePx * (el.lineHeight || 1.2);
   }
 
   const dataUrl = canvas.toDataURL('image/png');
@@ -252,9 +306,11 @@ async function drawTextElement(
 
   const font = await resolveFont(doc, fontCache, el.fontFamily, el.bold, el.italic);
 
-  // If text has Hebrew/Arabic/Unicode bullets or preserved non-standard font in browser,
-  // embed crisp 3x HiDPI rasterized text so font style, RTL, and bullets are preserved verbatim!
+  // If text has inline rich formatting, Hebrew/Arabic/Unicode bullets, or preserved custom PDF font,
+  // embed crisp 3x HiDPI rasterized text so mixed bold/italic/colors, RTL, and bullets export verbatim!
+  const hasInlineRichTags = Boolean(el.richHtml && /<(b|strong|i|em|u|span)\b/i.test(el.richHtml));
   const needsUnicodeOrCustomFontRender =
+    hasInlineRichTags ||
     !canFontEncodeText(el.text, font) ||
     el.direction === 'rtl' ||
     Boolean(el.originalFontName && el.isPdfReplacement);

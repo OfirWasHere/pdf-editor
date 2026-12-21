@@ -45,7 +45,7 @@ Open the local URL shown in the terminal (usually `http://localhost:5173`).
 - **See All Editable Text at Once:** Open the **Edit PDF** tab and click **Edit Existing Text** to display dashed outlines around every detected text line on the page.
 
 #### 3. Adding Content & Annotations
-- **Home Tab:** Switch between **Select** and **Add Text**, change Font Family, Font Size, **Bold / Italic / Underline**, Text Color, Alignment (Left / Center / Right), Duplicate, and Delete.
+- **Home Tab:** Switch between **Select** and **Add Text**, change Font Family, Font Size, **Bold / Italic / Underline**, Text Color, Alignment (Left / Center / Right), Duplicate, and Delete. **Highlight specific words inside a text box** to apply Bold (`Ctrl+B`), Italic (`Ctrl+I`), Underline (`Ctrl+U`), Color, Font Size, or Font Family strictly to the selected text — just like Microsoft Word!
 - **Insert Tab:** Insert **Text Box**, **Image** (PNG / JPG / WebP — or simply drag & drop an image onto the window), **Blank Page**, **Rectangle**, **Circle**, **Line**, or **Draw / Sign** (freehand pen with custom color and stroke thickness).
 - **Edit PDF Tab:** **Edit Existing Text**, **Whiteout / Cover** (draw an opaque white box over anything), **Highlight** (4 marker colors), **Sign / Freehand**, and **Page Size & Length**.
 - **Moving & Resizing Elements:**
@@ -71,13 +71,14 @@ You can resize any single page, a specific page, or all pages at once in **three
 - **Per-Page Quick Actions:** Hover over any thumbnail to **Rotate 90°**, **Duplicate**, or **Delete** that page.
 - **Add Page:** Click `+` at the top or **+ Add Page** at the bottom of the sidebar.
 
-#### 6. Display & Accessibility Options (Big/Small Screens & Senior Mode)
+#### 6. Display & Accessibility Options (Light/Dark Mode, Big/Small Screens & Senior Mode)
 Click **Options** in the top bar (or **UI 100%** in the bottom status bar) to customize the interface:
+- **Light Mode / Dark Mode:** Switch between crisp Light Mode and eye-friendly Dark Mode for all toolbars, panels, and menus (your PDF pages always keep their true paper and ink colors for accurate editing).
 - **Easy Reading (Senior Mode):** One-click preset that enlarges menus & letters to **135%**, enables **High Contrast Mode**, **Bold Menu & Button Letters**, **Always Show Text Labels on Buttons** (*Undo*, *Redo*, *Open PDF*, *Pages*, *Properties*, *Fit*), and sets new text size to **16 pt**.
 - **Compact (Small Screen):** One-click **85%** UI preset to maximize workspace on small laptops.
 - **Custom UI Scale Slider (`80%`–`160%`):** Scales menus, icons, and panels smoothly without distorting your PDF page dimensions.
 - **Workspace Toggles:** Show/hide the **Pages Sidebar**, **Properties Panel**, and **Margin Guides**, and choose your preferred measurement unit (`px`, `mm`, `in`, `pt`).
-- All display settings are **saved automatically** in your browser. Click **Reset Defaults** anytime to return to 100%.
+- **Reset All Settings:** All settings save automatically in your browser, and you can click **Reset All Settings** anytime to restore every setting (theme, UI scale, accessibility toggles, units, default font size, and panels) back to factory defaults.
 
 #### 7. Saving / Exporting Your PDF
 - Click **Save PDF** in the top-right corner (or press **`Ctrl+S`**) to download your edited `.pdf`.
@@ -173,7 +174,7 @@ npm run dev
 - **הצגת כל אזורי הטקסט הניתנים לעריכה:** עברו ללשונית **Edit PDF** ולחצו על **Edit Existing Text** כדי לראות מסגרת מקווקוות סביב כל שורת טקסט בעמוד.
 
 #### 3. הוספת טקסט, תמונות, סימונים וחתימה
-- **לשונית Home:** בחירה והזזה (**Select**), הוספת תיבת טקסט (**Add Text**), שינוי פונט, גודל, הדגשה (**B**), נטוי (**I**), קו תחתון (**U**), צבע טקסט, יישור, שכפול ומחיקה.
+- **לשונית Home:** בחירה והזזה (**Select**), הוספת תיבת טקסט (**Add Text**), שינוי פונט, גודל, הדגשה (**B**), נטוי (**I**), קו תחתון (**U**), צבע טקסט, יישור, שכפול ומחיקה. **סימון מילים ספציפיות בתוך תיבת הטקסט** מחיל Bold (`Ctrl+B`), Italic (`Ctrl+I`), Underline (`Ctrl+U`), צבע, גודל או פונט **רק על הטקסט המסומן** — בדיוק כמו ב-Word!
 - **לשונית Insert:** הוספת תיבת טקסט, תמונה (**Image** — או פשוט גררו תמונה לחלון), עמוד ריק (**Blank Page**), צורות (**Rectangle / Circle / Line**) וציור/חתימה חופשית (**Draw / Sign**).
 - **לשונית Edit PDF:** עריכת טקסט קיים, טיפקס/כיסוי (**Whiteout / Cover**), מרקר הדגשה (**Highlight** ב-4 צבעים), חתימה חופשית (**Sign / Freehand**) ותפריט **Page Size & Length**.
 - **הזזה והרחבה קלה של תיבת הטקסט:** ידיות ההזזה וההרחבה נשארות גלויות **גם תוך כדי הקלדה!** גררו את כפתור **Move** הכחול (או המסגרת העליונה) כדי להזיז, גררו את **הדופן השמאלית או הימנית** (או לחצו על כפתור **Wider** ליד `Move`) כדי להרחיב את הקובייה במהירות, או הזיזו בדיוק עם **מקשי החצים** (`Shift + חצים` לצעדים גדולים).
@@ -192,12 +193,13 @@ npm run dev
 - עברו עם העכבר על עמוד כדי **לסובב ב-90°**, **לשכפל** או **למחוק** אותו.
 - לחצו **+ Add Page** להוספת עמוד ריק חדש.
 
-#### 6. הגדלת אותיות וממשק — התאמה למבוגרים ולמסכים קטנים/גדולים
+#### 6. מצב כהה/בהיר, הגדלת אותיות ואיפוס הגדרות (`Options`)
 לחצו על כפתור **Options** בסרגל העליון (או על **UI 100%** בסרגל התחתון):
+- **Light Mode / Dark Mode:** מעבר מהיר בין מצב בהיר למצב כהה נעים לעיניים (עמודי ה-PDF עצמם תמיד שומרים על צבע הדף והטקסט האמיתיים שלהם).
 - **Easy Reading (Senior Mode):** לחיצה אחת מגדילה את כל הממשק ל-**135%**, מפעילה **ניגודיות גבוהה**, **אותיות מודגשות**, **שמות טקסט ברורים ליד כל האייקונים** (*Undo*, *Redo*, *Open PDF*, *Pages*, *Properties*, *Fit*) ומגדילה את ברירת המחדל של טקסט חדש ל-**16 pt**.
 - **Compact (Small Screen):** לחיצה אחת מקטינה את הממשק ל-**85%** כדי להשאיר יותר מקום ל-PDF במסכי לפטופ קטנים.
 - **סליידר גודל ממשק (`80%`–`160%`):** מגדיל או מקטין את הכפתורים והתפריטים בלי לעוות את גודל ה-PDF עצמו.
-- ההגדרות נשמרות אוטומטית בדפדפן, ותמיד אפשר ללחוץ **Reset Defaults** כדי לחזור ל-100%.
+- **Reset All Settings:** ההגדרות נשמרות אוטומטית בדפדפן, וכפתור **Reset All Settings** מאפס בלחיצה אחת את כל ההגדרות (ערכת נושא, גודל ממשק, נגישות, יחידות מידה, פונט ברירת מחדל ופאנלים) לברירת המחדל.
 
 #### 7. שמירת הקובץ כ-PDF
 לחצו על **Save PDF** בצד ימין למעלה (או **`Ctrl+S`**) והקובץ הערוך יירד מיד למחשב עם כל השינויים, מידות העמודים המותאמות, הטקסט בעברית, הבולטים, התמונות והחתימות.

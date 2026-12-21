@@ -62,6 +62,8 @@ export interface BaseElement {
 export interface TextElement extends BaseElement {
   type: 'text';
   text: string;
+  /** Sanitized inline rich HTML (<b>, <i>, <u>, styled <span>, <br>) for per-selection formatting */
+  richHtml?: string;
   fontFamily: FontFamilyKey;
   /** Original font name detected from an imported PDF (preserved until user explicitly changes font) */
   originalFontName?: string;
@@ -170,7 +172,11 @@ export interface ToastMessage {
   tone: 'info' | 'success' | 'error';
 }
 
+export type ThemeMode = 'light' | 'dark';
+
 export interface UiPreferences {
+  /** UI color theme ('light' or 'dark'); PDF pages always preserve true paper/PDF colors */
+  theme: ThemeMode;
   /** Root UI scale percentage (80..160, default 100) */
   uiScale: number;
   /** Stronger borders, darker text, and high-visibility focus rings */

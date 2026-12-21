@@ -17,11 +17,11 @@ import {
   PT_TO_PX,
   clamp,
   createId,
-  cssFontFamily,
   formatUnitValue,
   ptToPx,
   pxToPt,
 } from '../utils/units';
+import { RichTextBox } from './RichTextBox';
 
 type ResizeHandle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
 
@@ -774,6 +774,7 @@ export const PageView: React.FC<PageViewProps> = ({
       <div className="relative flex items-center">
         <div
           ref={surfaceRef}
+          data-pdf-page="true"
           onPointerDown={handleSurfacePointerDown}
           className={`relative overflow-hidden page-shadow transition-shadow ${surfaceCursor} ${
             isActivePage ? 'ring-2 ring-blue-500/70' : 'ring-1 ring-slate-300/80'
@@ -969,73 +970,14 @@ export const PageView: React.FC<PageViewProps> = ({
 
                 {/* Render by element type */}
                 {el.type === 'text' && (
-                  <div
-                    dir={el.direction ?? 'auto'}
-                    className="w-full h-full overflow-hidden"
-                    style={{
-                      // For PDF replacements with tight originalMask, background is painted strictly over originalMask above
-                      backgroundColor:
-                        el.isPdfReplacement && el.originalMask
-                          ? 'transparent'
-                          : el.backgroundColor,
-                      padding: el.isPdfReplacement
-                        ? '0px'
-                        : `${ptToPx(4, zoom)}px`,
-                      fontFamily: cssFontFamily(
-                        el.fontFamily,
-                        el.originalFontName,
-                        el.originalCssFont
-                      ),
-                      fontSize: ptToPx(el.fontSize, zoom),
-                      fontWeight: el.fontWeight ?? (el.bold ? 700 : 400),
-                      fontStyle: el.italic ? 'italic' : 'normal',
-                      textDecoration: el.underline ? 'underline' : 'none',
-                      color: el.color,
-                      textAlign: el.align,
-                      lineHeight: el.lineHeight,
-                    }}
-                  >
-                    {isEditing ? (
-                      <textarea
-                        autoFocus
-                        data-editor-text="true"
-                        dir={el.direction ?? 'auto'}
-                        value={el.text}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          const scrollH = pxToPt(e.target.scrollHeight, zoom) + 4;
-                          updateElement(page.id, el.id, {
-                            text: val,
-                            height: Math.max(el.height, scrollH),
-                          });
-                        }}
-                        onBlur={() => setEditingElementId(null)}
-                        onPointerDown={(e) => e.stopPropagation()}
-                        placeholder="Type text…"
-                        className="block w-full h-full resize-none bg-transparent outline-none select-text p-0 m-0 border-0"
-                        style={{
-                          fontFamily: cssFontFamily(
-                            el.fontFamily,
-                            el.originalFontName,
-                            el.originalCssFont
-                          ),
-                          fontSize: ptToPx(el.fontSize, zoom),
-                          fontWeight: el.fontWeight ?? (el.bold ? 700 : 400),
-                          fontStyle: el.italic ? 'italic' : 'normal',
-                          color: el.color,
-                          textAlign: el.align,
-                          lineHeight: el.lineHeight,
-                          textDecoration: el.underline ? 'underline' : 'none',
-                        }}
-                      />
-                    ) : (
-                      <div className="w-full h-full whitespace-pre-wrap break-words select-none">
-                        {el.text || (
-                          <span className="text-slate-400 italic">Click to type</span>
-                        )}
-                      </div>
-                    )}
-                  </div>
+                  <RichTextBox
+                    pageId={page.id}
+                    el={el}
+                    zoom={zoom}
+                    isEditing={isEditing}
+                    onChange={(patch) => updateElement(page.id, el.id, patch)}
+                    onEndEditing={() => setEditingElementId(null)}
+                  />
                 )}
 
                 {el.type === 'image' && (
