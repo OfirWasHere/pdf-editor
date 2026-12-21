@@ -111,12 +111,14 @@ export const Ribbon: React.FC = () => {
     if (selectedTextEl && hasInlineEditorTarget(selectedTextEl.id)) {
       const res = applyInlineCommandToActiveSelection(cmd);
       if (res) {
-        updateElement(
-          res.pageId,
-          res.elementId,
-          { richHtml: res.richHtml, text: res.text, styleModified: true },
-          true
-        );
+        if (res.changed) {
+          updateElement(
+            res.pageId,
+            res.elementId,
+            { richHtml: res.richHtml, text: res.text, styleModified: true },
+            true
+          );
+        }
         return;
       }
     }
@@ -809,7 +811,7 @@ export const Ribbon: React.FC = () => {
                 <PenTool className="w-3.5 h-3.5" />
                 <span>Sign / Freehand</span>
               </button>
-              {activePage && <PageSizeMenu buttonLabel="Page Size & Length" />}
+              {activePage && <PageSizeMenu buttonLabel="Page Size & Length" align="right" />}
             </div>
           </>
         )}

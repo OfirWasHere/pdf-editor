@@ -52,7 +52,7 @@ export const InspectorPanel: React.FC = () => {
   const nudgeAmt = unit === 'px' ? 100 : unit === 'mm' ? 50 : unit === 'in' ? 1 : 72;
 
   return (
-    <aside className="w-64 max-w-[34vw] bg-white border-l border-slate-200 flex flex-col shrink-0 z-10 overflow-y-auto">
+    <aside className="w-64 max-w-[26vw] bg-white border-l border-slate-200 flex flex-col shrink-0 z-10 overflow-y-auto">
       <div className="px-3.5 py-2.5 border-b border-slate-200 flex items-center justify-between">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
           {selectedEl ? `${selectedEl.type} Properties` : 'Page Setup'}
@@ -160,9 +160,9 @@ export const InspectorPanel: React.FC = () => {
                     isAll
                   )
                 }
-                className="py-1.5 px-2 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium cursor-pointer"
+                className="py-1.5 px-1.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium cursor-pointer whitespace-nowrap"
               >
-                +{nudgeAmt} {unit} Wider
+                +{nudgeAmt} Wider
               </button>
               <button
                 type="button"
@@ -174,9 +174,9 @@ export const InspectorPanel: React.FC = () => {
                     isAll
                   )
                 }
-                className="py-1.5 px-2 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium cursor-pointer"
+                className="py-1.5 px-1.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium cursor-pointer whitespace-nowrap"
               >
-                −{nudgeAmt} {unit} Narrower
+                −{nudgeAmt} Narrower
               </button>
               <button
                 type="button"
@@ -188,9 +188,9 @@ export const InspectorPanel: React.FC = () => {
                     isAll
                   )
                 }
-                className="py-1.5 px-2 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium cursor-pointer"
+                className="py-1.5 px-1.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium cursor-pointer whitespace-nowrap"
               >
-                +{nudgeAmt} {unit} Longer
+                +{nudgeAmt} Longer
               </button>
               <button
                 type="button"
@@ -202,9 +202,9 @@ export const InspectorPanel: React.FC = () => {
                     isAll
                   )
                 }
-                className="py-1.5 px-2 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium cursor-pointer"
+                className="py-1.5 px-1.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium cursor-pointer whitespace-nowrap"
               >
-                −{nudgeAmt} {unit} Shorter
+                −{nudgeAmt} Shorter
               </button>
             </div>
 
@@ -212,10 +212,10 @@ export const InspectorPanel: React.FC = () => {
               <button
                 type="button"
                 onClick={() => fitPageLengthToContent(activePage.id)}
-                className="w-full py-1.5 px-2 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-700 font-medium flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-full py-1.5 px-2 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-700 font-medium flex items-center justify-center gap-1.5 cursor-pointer leading-snug"
               >
-                <ArrowUpDown className="w-3.5 h-3.5" />
-                <span>Fit Page Length to Content</span>
+                <ArrowUpDown className="w-3.5 h-3.5 shrink-0" />
+                <span>Fit Length to Content</span>
               </button>
             )}
 
@@ -230,14 +230,19 @@ export const InspectorPanel: React.FC = () => {
                   'success'
                 );
               }}
-              className="w-full py-1.5 px-2 rounded-md border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-medium flex items-center justify-center gap-1.5 cursor-pointer"
+              className="w-full py-2 px-2.5 rounded-md border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-medium flex flex-col items-center justify-center gap-0.5 cursor-pointer leading-tight text-center"
             >
-              <RotateCcw className="w-3 h-3" />
-              <span>
-                {isAll
-                  ? 'Return All Pages to Original Size'
-                  : `Return to Original (${formatUnitValue(origW, unit)} × ${formatUnitValue(origH, unit)})`}
+              <span className="inline-flex items-center gap-1.5">
+                <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {isAll ? 'Return All to Original' : 'Return to Original'}
+                </span>
               </span>
+              {!isAll && (
+                <span className="text-[10px] opacity-80">
+                  {formatUnitValue(origW, unit)} × {formatUnitValue(origH, unit)}
+                </span>
+              )}
             </button>
           </section>
 
@@ -359,7 +364,10 @@ export const InspectorPanel: React.FC = () => {
 
           {/* Type-specific properties */}
           {selectedEl.type === 'text' && (
-            <section className="space-y-2 pt-2 border-t border-slate-100">
+            <section
+              data-format-control="true"
+              className="space-y-2 pt-2 border-t border-slate-100"
+            >
               <h3 className="font-semibold text-slate-800">Text Style</h3>
               <select
                 value={

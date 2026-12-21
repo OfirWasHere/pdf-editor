@@ -80,6 +80,14 @@ const ThumbnailItem: React.FC<ThumbnailItemProps> = ({
 
   const thumbWidth = 112;
   const thumbHeight = Math.min(200, Math.max(48, (page.heightPt / page.widthPt) * thumbWidth));
+  const sourceDisplayWidthPt = page.source
+    ? page.rotation === 90 || page.rotation === 270
+      ? page.source.originalHeightPt
+      : page.source.originalWidthPt
+    : 0;
+  const thumbCanvasWidth = page.source
+    ? Math.max(16, (sourceDisplayWidthPt / Math.max(page.widthPt, 1)) * thumbWidth)
+    : thumbWidth;
 
   return (
     <div
@@ -115,9 +123,9 @@ const ThumbnailItem: React.FC<ThumbnailItemProps> = ({
         {page.source && (
           <canvas
             ref={canvasRef}
-            className="block w-full h-auto"
+            className="block h-auto"
             style={{
-              width: thumbWidth,
+              width: thumbCanvasWidth,
             }}
           />
         )}
@@ -212,7 +220,7 @@ export const PageThumbnails: React.FC<PageThumbnailsProps> = ({ onJumpToPage }) 
   if (!showThumbnails) return null;
 
   return (
-    <aside className="w-44 max-w-[30vw] bg-slate-50 border-r border-slate-200 flex flex-col shrink-0 z-10">
+    <aside className="w-44 max-w-[22vw] bg-slate-50 border-r border-slate-200 flex flex-col shrink-0 z-10">
       <div className="px-3 py-2 border-b border-slate-200 flex items-center justify-between">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
           Pages ({pages.length})

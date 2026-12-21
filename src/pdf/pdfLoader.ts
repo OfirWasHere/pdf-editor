@@ -384,13 +384,14 @@ interface RawSpan {
 
 /**
  * Extract editable text lines/blocks from an imported PDF page for Acrobat-style in-place editing.
- * Results are cached per (sourcePdfId, pageIndex).
+ * Results are cached per (sourcePdfId, pageIndex, rotation).
  */
 export async function extractPageTextBlocks(
   sourcePdfId: string,
-  pageIndex: number
+  pageIndex: number,
+  rotation: 0 | 90 | 180 | 270 = 0
 ): Promise<DetectedTextBlock[]> {
-  const cacheKey = `${sourcePdfId}:${pageIndex}`;
+  const cacheKey = `${sourcePdfId}:${pageIndex}:${rotation}`;
   const cached = textBlocksCache.get(cacheKey);
   if (cached) return cached;
 
@@ -398,7 +399,10 @@ export async function extractPageTextBlocks(
   if (!entry) return [];
 
   const page = await entry.proxy.getPage(pageIndex + 1);
-  const viewport = page.getViewport({ scale: 1 });
+  const viewport = page.getViewport({
+    scale: 1,
+    rotation: (page.rotate + rotation) % 360,
+  });
 
   // Inspect operator list to populate commonObjs AND detect PDF faux-bold (setTextRenderingMode === 2: Fill+Stroke)
   const fauxBoldFonts = new Set<string>();

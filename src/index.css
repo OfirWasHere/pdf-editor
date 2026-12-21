@@ -139,10 +139,20 @@ html[data-theme='dark'] .bg-blue-100:not([data-pdf-page='true']):not([data-pdf-p
   background-color: #172554 !important;
 }
 
+html[data-theme='dark'] .text-blue-600:not([data-pdf-page='true']):not([data-pdf-page='true'] *),
 html[data-theme='dark'] .text-blue-700:not([data-pdf-page='true']):not([data-pdf-page='true'] *),
 html[data-theme='dark'] .text-blue-800:not([data-pdf-page='true']):not([data-pdf-page='true'] *),
+html[data-theme='dark'] .text-blue-800\/80:not([data-pdf-page='true']):not([data-pdf-page='true'] *),
 html[data-theme='dark'] .text-blue-900:not([data-pdf-page='true']):not([data-pdf-page='true'] *) {
   color: #93c5fd !important;
+}
+
+html[data-theme='dark'] .bg-blue-950\/60:not([data-pdf-page='true'] *) {
+  background-color: #1e3a8a !important;
+}
+
+html[data-theme='dark'] .disabled\:opacity-35:disabled:not([data-pdf-page='true'] *) {
+  opacity: 0.5 !important;
 }
 
 html[data-theme='dark'] .bg-amber-50:not([data-pdf-page='true']):not([data-pdf-page='true'] *) {

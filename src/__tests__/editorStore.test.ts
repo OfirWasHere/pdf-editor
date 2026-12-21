@@ -138,6 +138,44 @@ describe('useEditorStore', () => {
     expect(useEditorStore.getState().pages[0].replacedBlockIds).not.toContain('blk_rtl');
   });
 
+  it('keeps PDF replacement when styled via Inspector and strips replacement mask on duplicate', () => {
+    const s = useEditorStore.getState();
+    const pageId = s.pages[0].id;
+    s.replacePdfTextBlock(pageId, {
+      id: 'blk_dup',
+      text: 'Headline',
+      x: 50,
+      y: 80,
+      width: 120,
+      height: 20,
+      fontSize: 16,
+      fontFamily: 'helvetica',
+      bold: true,
+      italic: false,
+      direction: 'ltr',
+    });
+
+    const origId = useEditorStore.getState().selectedElementId!;
+    // Changing color via updateElement (InspectorPanel) must mark styleModified so deselect keeps it
+    useEditorStore.getState().updateElement(pageId, origId, { color: '#dc2626' }, true);
+    useEditorStore.getState().selectElement(pageId, null);
+    expect(useEditorStore.getState().pages[0].replacedBlockIds).toContain('blk_dup');
+
+    // Duplicating a PDF replacement must produce an independent text box with no stale whiteout mask
+    useEditorStore.getState().selectElement(pageId, origId);
+    useEditorStore.getState().duplicateSelectedElement();
+    const dupId = useEditorStore.getState().selectedElementId!;
+    expect(dupId).not.toBe(origId);
+    const dupEl = useEditorStore.getState().pages[0].elements.find((e) => e.id === dupId);
+    expect(dupEl?.type).toBe('text');
+    if (dupEl?.type === 'text') {
+      expect(dupEl.isPdfReplacement).toBeUndefined();
+      expect(dupEl.originalMask).toBeUndefined();
+      expect(dupEl.replacedBlockId).toBeUndefined();
+      expect(dupEl.backgroundColor).toBe('transparent');
+    }
+  });
+
   it('supports UI scale clamping, Dark/Light theme, Easy Reading (Senior Mode), and Reset All Settings', () => {
     const s = useEditorStore.getState();
     s.updateUiPrefs({ uiScale: 220, theme: 'dark' });

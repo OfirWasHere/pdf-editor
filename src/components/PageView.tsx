@@ -339,15 +339,17 @@ export const PageView: React.FC<PageViewProps> = ({
       return;
     }
     let cancelled = false;
-    void extractPageTextBlocks(page.source.sourcePdfId, page.source.pageIndex).then(
-      (blocks) => {
-        if (!cancelled) setDetectedBlocks(blocks);
-      }
-    );
+    void extractPageTextBlocks(
+      page.source.sourcePdfId,
+      page.source.pageIndex,
+      page.rotation
+    ).then((blocks) => {
+      if (!cancelled) setDetectedBlocks(blocks);
+    });
     return () => {
       cancelled = true;
     };
-  }, [isVisible, activeTool, page.source]);
+  }, [isVisible, activeTool, page.source, page.rotation]);
 
   const widthPx = ptToPx(page.widthPt, zoom);
   const heightPx = ptToPx(page.heightPt, zoom);
@@ -776,7 +778,7 @@ export const PageView: React.FC<PageViewProps> = ({
           ref={surfaceRef}
           data-pdf-page="true"
           onPointerDown={handleSurfacePointerDown}
-          className={`relative overflow-hidden page-shadow transition-shadow ${surfaceCursor} ${
+          className={`relative page-shadow transition-shadow ${surfaceCursor} ${
             isActivePage ? 'ring-2 ring-blue-500/70' : 'ring-1 ring-slate-300/80'
           }`}
           style={{
@@ -785,36 +787,58 @@ export const PageView: React.FC<PageViewProps> = ({
             backgroundColor: page.backgroundColor,
           }}
         >
-          {/* Imported PDF Base Canvas (anchored top-left so extending height/width adds space cleanly) */}
-          {page.source && isVisible && (
-            <canvas
-              ref={canvasRef}
-              className="absolute top-0 left-0 pointer-events-none"
-              style={{
-                width: ptToPx(sourceDisplayWidthPt, zoom),
-                height: ptToPx(sourceDisplayHeightPt, zoom),
-              }}
-            />
-          )}
+          {/* Clipped Base Layer: PDF Canvas + Margin Guides + Whiteout Masks (keeps floating Move/Resize controls unclipped!) */}
+          <div className="absolute inset-0 overflow-hidden pointer-events-none">
+            {page.source && isVisible && (
+              <canvas
+                ref={canvasRef}
+                className="absolute top-0 left-0 pointer-events-none"
+                style={{
+                  width: ptToPx(sourceDisplayWidthPt, zoom),
+                  height: ptToPx(sourceDisplayHeightPt, zoom),
+                }}
+              />
+            )}
 
-          {/* Word-style Page Margin Guides */}
-          {showMargins && (
-            <div
-              className="absolute pointer-events-none border border-dashed border-sky-400/40"
-              style={{
-                top: ptToPx(page.margins.top, zoom),
-                right: ptToPx(page.margins.right, zoom),
-                bottom: ptToPx(page.margins.bottom, zoom),
-                left: ptToPx(page.margins.left, zoom),
-              }}
-            />
-          )}
+            {showMargins && (
+              <div
+                className="absolute pointer-events-none border border-dashed border-sky-400/40"
+                style={{
+                  top: ptToPx(page.margins.top, zoom),
+                  right: ptToPx(page.margins.right, zoom),
+                  bottom: ptToPx(page.margins.bottom, zoom),
+                  left: ptToPx(page.margins.left, zoom),
+                }}
+              />
+            )}
+
+            {page.elements.map((el) =>
+              el.type === 'text' &&
+              el.isPdfReplacement &&
+              el.originalMask &&
+              el.backgroundColor &&
+              el.backgroundColor !== 'transparent' ? (
+                <div
+                  key={`mask_${el.id}`}
+                  className="absolute pointer-events-none"
+                  style={{
+                    left: ptToPx(el.originalMask.x - 0.5, zoom),
+                    top: ptToPx(el.originalMask.y - 0.5, zoom),
+                    width: ptToPx(el.originalMask.width + 1, zoom),
+                    height: ptToPx(el.originalMask.height + 1, zoom),
+                    backgroundColor: el.backgroundColor,
+                    opacity: el.opacity,
+                  }}
+                />
+              ) : null
+            )}
+          </div>
 
           {/* Instant Click-to-Edit Detected PDF Text Blocks (seamless in Select mode, outlined in Edit PDF Text mode) */}
           {(activeTool === 'select' || activeTool === 'edit-pdf-text') &&
             page.source &&
             detectedBlocks.length > 0 && (
-              <div className="absolute inset-0 z-10 pointer-events-none">
+              <div className="absolute inset-0 z-10 overflow-hidden pointer-events-none">
                 {detectedBlocks
                   .filter((b) => !page.replacedBlockIds.includes(b.id))
                   .map((block) => (
@@ -848,28 +872,6 @@ export const PageView: React.FC<PageViewProps> = ({
                   ))}
               </div>
             )}
-
-          {/* Tight whiteout masks for PDF text replacements (covers ONLY exact original text bounds so adjacent bullets/numbers stay untouched!) */}
-          {page.elements.map((el) =>
-            el.type === 'text' &&
-            el.isPdfReplacement &&
-            el.originalMask &&
-            el.backgroundColor &&
-            el.backgroundColor !== 'transparent' ? (
-              <div
-                key={`mask_${el.id}`}
-                className="absolute pointer-events-none z-10"
-                style={{
-                  left: ptToPx(el.originalMask.x - 0.5, zoom),
-                  top: ptToPx(el.originalMask.y - 0.5, zoom),
-                  width: ptToPx(el.originalMask.width + 1, zoom),
-                  height: ptToPx(el.originalMask.height + 1, zoom),
-                  backgroundColor: el.backgroundColor,
-                  opacity: el.opacity,
-                }}
-              />
-            ) : null
-          )}
 
           {/* Interactive User Elements Layer */}
           {page.elements.map((el) => {

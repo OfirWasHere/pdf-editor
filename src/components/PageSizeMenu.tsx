@@ -12,6 +12,7 @@ import { formatUnitValue, ptToUnit, unitToPt } from '../utils/units';
 
 interface PageSizeMenuProps {
   buttonLabel?: string;
+  align?: 'left' | 'right';
 }
 
 const UNITS: Unit[] = ['px', 'mm', 'in', 'pt'];
@@ -37,6 +38,7 @@ function nudgeDelta(unit: Unit): number {
 
 export const PageSizeMenu: React.FC<PageSizeMenuProps> = ({
   buttonLabel = 'Page Size',
+  align = 'left',
 }) => {
   const pages = useEditorStore((s) => s.pages);
   const activePageId = useEditorStore((s) => s.activePageId);
@@ -60,6 +62,17 @@ export const PageSizeMenu: React.FC<PageSizeMenuProps> = ({
     targetScope === 'current' || targetScope === 'all'
       ? activePage
       : pages.find((p) => p.id === targetScope) ?? activePage;
+
+  // Reset stale targetScope if a targeted page was deleted
+  useEffect(() => {
+    if (
+      targetScope !== 'current' &&
+      targetScope !== 'all' &&
+      !pages.some((p) => p.id === targetScope)
+    ) {
+      setTargetScope('current');
+    }
+  }, [pages, targetScope]);
 
   // Sync numeric input text whenever popover opens, target changes, unit changes, or page resizes
   useEffect(() => {
@@ -136,7 +149,11 @@ export const PageSizeMenu: React.FC<PageSizeMenuProps> = ({
       </button>
 
       {open && (
-        <div className="absolute left-0 top-full mt-1.5 w-80 bg-white rounded-xl shadow-xl border border-slate-200 p-3.5 z-50 space-y-3 text-xs">
+        <div
+          className={`absolute ${
+            align === 'right' ? 'right-0' : 'left-0'
+          } top-full mt-1.5 w-80 max-w-[calc(100vw-2rem)] bg-white rounded-xl shadow-xl border border-slate-200 p-3.5 z-50 space-y-3 text-xs`}
+        >
           {/* Header & Unit Toggle */}
           <div className="flex items-center justify-between">
             <span className="font-semibold text-slate-900">Page Size &amp; Dimensions</span>

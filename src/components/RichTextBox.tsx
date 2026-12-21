@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
-import type { TextElement } from '../types/editor';
+import type { DocumentSnapshot, TextElement } from '../types/editor';
+import { useEditorStore } from '../store/useEditorStore';
 import { PT_TO_PX, cssFontFamily, ptToPx, pxToPt } from '../utils/units';
 import {
   captureActiveSelection,
@@ -27,13 +28,28 @@ export const RichTextBox: React.FC<RichTextBoxProps> = ({
   onEndEditing,
 }) => {
   const editRef = useRef<HTMLDivElement>(null);
+  const initialSnapshotRef = useRef<DocumentSnapshot | null>(null);
+  const initialContentRef = useRef<{ text: string; richHtml: string }>({
+    text: '',
+    richHtml: '',
+  });
+  const committedRef = useRef(false);
 
   // Initialize innerHTML ONCE when entering edit mode so typing never resets caret position
   useEffect(() => {
     const node = editRef.current;
     if (!isEditing || !node) return;
 
-    node.innerHTML = el.richHtml ?? plainTextToRichHtml(el.text);
+    const startHtml = el.richHtml ?? plainTextToRichHtml(el.text);
+    node.innerHTML = startHtml;
+    const stateNow = useEditorStore.getState();
+    initialSnapshotRef.current = {
+      title: stateNow.title,
+      pages: structuredClone(stateNow.pages),
+    };
+    initialContentRef.current = { text: el.text, richHtml: startHtml };
+    committedRef.current = false;
+
     registerActiveEditable(node, { pageId, elementId: el.id });
     node.focus();
 
@@ -51,8 +67,13 @@ export const RichTextBox: React.FC<RichTextBoxProps> = ({
       // Ignore selection errors
     }
 
+    const onSelectionChange = () => captureActiveSelection();
+    document.addEventListener('selectionchange', onSelectionChange);
+
     return () => {
+      document.removeEventListener('selectionchange', onSelectionChange);
       registerActiveEditable(null, null);
+      node.innerHTML = '';
     };
     // Only re-initialize when entering/leaving edit mode for this element
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -76,6 +97,7 @@ export const RichTextBox: React.FC<RichTextBoxProps> = ({
   if (isEditing) {
     return (
       <div
+        key="rich-editing"
         ref={editRef}
         contentEditable
         suppressContentEditableWarning
@@ -111,6 +133,14 @@ export const RichTextBox: React.FC<RichTextBoxProps> = ({
           const node = e.currentTarget;
           const plain = extractPlainTextFromEditable(node);
           const richHtml = sanitizeRichHtml(node.innerHTML);
+          const didChange =
+            plain !== initialContentRef.current.text ||
+            richHtml !== initialContentRef.current.richHtml;
+
+          if (didChange && !committedRef.current && initialSnapshotRef.current) {
+            committedRef.current = true;
+            useEditorStore.getState().commitHistorySnapshot(initialSnapshotRef.current);
+          }
           onChange({ text: plain, richHtml });
           onEndEditing();
         }}
@@ -122,6 +152,7 @@ export const RichTextBox: React.FC<RichTextBoxProps> = ({
 
   return (
     <div
+      key="rich-viewing"
       dir={el.direction ?? 'auto'}
       className="w-full h-full overflow-hidden whitespace-pre-wrap break-words select-none"
       style={sharedStyle}

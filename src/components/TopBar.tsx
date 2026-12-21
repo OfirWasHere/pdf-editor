@@ -60,7 +60,7 @@ export const TopBar: React.FC = () => {
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           aria-label="Document title"
-          className="bg-transparent hover:bg-slate-800 focus:bg-slate-800 text-sm font-medium text-slate-100 px-2 py-1 rounded-md outline-none focus:ring-1 focus:ring-blue-400 w-40 sm:w-64 truncate transition-colors"
+          className="bg-transparent hover:bg-slate-800 focus:bg-slate-800 text-sm font-medium text-slate-100 px-2 py-1 rounded-md outline-none focus:ring-1 focus:ring-blue-400 w-32 sm:w-44 lg:w-52 min-w-0 truncate transition-colors"
           placeholder="Untitled Document"
         />
 
@@ -73,12 +73,12 @@ export const TopBar: React.FC = () => {
       </div>
 
       {/* Center: Quick File & History Actions */}
-      <div className="flex items-center gap-1 flex-wrap">
+      <div className="flex items-center gap-0.5 flex-wrap">
         <button
           type="button"
           onClick={() => newBlankDocument('a4')}
           title="New Blank Document"
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800 rounded-md transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800 rounded-md transition-colors cursor-pointer"
         >
           <FilePlus2 className="w-3.5 h-3.5 shrink-0" />
           <span className={alwaysShowLabels ? 'inline' : 'hidden md:inline'}>New</span>
@@ -88,30 +88,30 @@ export const TopBar: React.FC = () => {
           type="button"
           onClick={() => openInputRef.current?.click()}
           title="Open PDF (or drag & drop anywhere)"
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800 rounded-md transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800 rounded-md transition-colors cursor-pointer"
         >
           <FolderOpen className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-          <span className={alwaysShowLabels ? 'inline' : 'hidden sm:inline'}>Open PDF</span>
+          <span className={alwaysShowLabels ? 'inline' : 'hidden sm:inline'}>Open</span>
         </button>
 
         <button
           type="button"
           onClick={() => mergeInputRef.current?.click()}
           title="Append / Merge another PDF"
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800 rounded-md transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800 rounded-md transition-colors cursor-pointer"
         >
           <Layers className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-          <span className={alwaysShowLabels ? 'inline' : 'hidden lg:inline'}>Merge PDF</span>
+          <span className={alwaysShowLabels ? 'inline' : 'hidden lg:inline'}>Merge</span>
         </button>
 
-        <div className="h-4 w-px bg-slate-700 mx-1" />
+        <div className="h-4 w-px bg-slate-700 mx-0.5" />
 
         <button
           type="button"
           onClick={undo}
           disabled={!canUndo}
           title="Undo (Ctrl+Z)"
-          className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-xs font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-35 disabled:hover:bg-transparent transition-colors cursor-pointer disabled:cursor-default"
+          className="inline-flex items-center gap-1 px-1.5 py-1.5 rounded-md text-xs font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-35 disabled:hover:bg-transparent transition-colors cursor-pointer disabled:cursor-default"
         >
           <Undo2 className="w-4 h-4 shrink-0" />
           {alwaysShowLabels && <span>Undo</span>}
@@ -121,7 +121,7 @@ export const TopBar: React.FC = () => {
           onClick={redo}
           disabled={!canRedo}
           title="Redo (Ctrl+Y)"
-          className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-xs font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-35 disabled:hover:bg-transparent transition-colors cursor-pointer disabled:cursor-default"
+          className="inline-flex items-center gap-1 px-1.5 py-1.5 rounded-md text-xs font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-35 disabled:hover:bg-transparent transition-colors cursor-pointer disabled:cursor-default"
         >
           <Redo2 className="w-4 h-4 shrink-0" />
           {alwaysShowLabels && <span>Redo</span>}
@@ -129,15 +129,15 @@ export const TopBar: React.FC = () => {
       </div>
 
       {/* Right: Shortcuts, Options & Export PDF */}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5">
         <button
           type="button"
           onClick={() => setShortcutsOpen(true)}
           title="Keyboard Shortcuts Cheat Sheet (Ctrl+/ or ?)"
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-medium border border-slate-700 transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-medium border border-slate-700 transition-colors cursor-pointer"
         >
           <Keyboard className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-          <span className={alwaysShowLabels ? 'inline' : 'hidden md:inline'}>
+          <span className={alwaysShowLabels ? 'inline' : 'hidden xl:inline'}>
             Shortcuts
           </span>
         </button>
@@ -146,7 +146,7 @@ export const TopBar: React.FC = () => {
           type="button"
           onClick={() => setOptionsOpen(true)}
           title="Display & Accessibility Options (UI size, big letters, contrast)"
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-medium border border-slate-700 transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-medium border border-slate-700 transition-colors cursor-pointer"
         >
           <SlidersHorizontal className="w-3.5 h-3.5 text-sky-400 shrink-0" />
           <span>Options</span>
@@ -161,7 +161,7 @@ export const TopBar: React.FC = () => {
           type="button"
           onClick={() => void exportCurrentDocument()}
           disabled={isExporting}
-          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-blue-600 hover:bg-blue-500 active:bg-blue-700 disabled:opacity-60 text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-500 active:bg-blue-700 disabled:opacity-60 text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
         >
           {isExporting ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />

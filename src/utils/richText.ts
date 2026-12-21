@@ -194,7 +194,13 @@ function wrapCurrentSelectionWithSpan(configure: (span: HTMLSpanElement) => void
  */
 export function applyInlineCommandToActiveSelection(
   cmd: InlineCommand
-): { pageId: string; elementId: string; richHtml: string; text: string } | null {
+): {
+  pageId: string;
+  elementId: string;
+  richHtml: string;
+  text: string;
+  changed: boolean;
+} | null {
   if (!activeEditableEl || !activeEditableMeta || typeof document === 'undefined') {
     return null;
   }
@@ -203,6 +209,8 @@ export function applyInlineCommandToActiveSelection(
   if (!sel || sel.rangeCount === 0) return null;
   const range = sel.getRangeAt(0);
   if (!activeEditableEl.contains(range.commonAncestorContainer)) return null;
+
+  const prevHtml = activeEditableEl.innerHTML;
 
   // For fontSize / fontFamily / color when text is selected, wrap strictly that selection!
   if (cmd.kind === 'bold' || cmd.kind === 'italic' || cmd.kind === 'underline') {
@@ -235,6 +243,7 @@ export function applyInlineCommandToActiveSelection(
     });
   }
 
+  const changed = activeEditableEl.innerHTML !== prevHtml;
   const richHtml = sanitizeRichHtml(activeEditableEl.innerHTML);
   const text = extractPlainTextFromEditable(activeEditableEl);
   return {
@@ -242,6 +251,7 @@ export function applyInlineCommandToActiveSelection(
     elementId: activeEditableMeta.elementId,
     richHtml,
     text,
+    changed,
   };
 }
 

@@ -658,7 +658,12 @@ export const useEditorStore = create<EditorState>((set, get) => {
       set((state) => {
         const page = state.pages.find((p) => p.id === pageId);
         if (!page) return state;
-        let maxBottom = page.source ? page.source.originalHeightPt : 260;
+        const sourceHeight = page.source
+          ? page.rotation === 90 || page.rotation === 270
+            ? page.source.originalWidthPt
+            : page.source.originalHeightPt
+          : 260;
+        let maxBottom = sourceHeight;
         for (const el of page.elements) {
           maxBottom = Math.max(maxBottom, el.y + el.height + page.margins.bottom);
         }
@@ -706,9 +711,33 @@ export const useEditorStore = create<EditorState>((set, get) => {
             ? p
             : {
                 ...p,
-                elements: p.elements.map((e) =>
-                  e.id === elementId ? ({ ...e, ...patch } as PageElement) : e
-                ),
+                elements: p.elements.map((e) => {
+                  if (e.id !== elementId) return e;
+                  if (e.type === 'text' && e.isPdfReplacement) {
+                    const pKeys = Object.keys(patch);
+                    const touchesStyleOrPos = pKeys.some((k) =>
+                      [
+                        'x',
+                        'y',
+                        'width',
+                        'fontSize',
+                        'fontFamily',
+                        'bold',
+                        'italic',
+                        'underline',
+                        'color',
+                        'backgroundColor',
+                        'lineHeight',
+                        'align',
+                        'opacity',
+                      ].includes(k)
+                    );
+                    if (touchesStyleOrPos) {
+                      return { ...e, ...patch, styleModified: true } as PageElement;
+                    }
+                  }
+                  return { ...e, ...patch } as PageElement;
+                }),
               }
         ),
       })),
@@ -750,7 +779,14 @@ export const useEditorStore = create<EditorState>((set, get) => {
           y: orig.y + 14,
         };
         if (copy.type === 'text') {
+          if (copy.isPdfReplacement) {
+            copy.backgroundColor = 'transparent';
+          }
+          delete copy.isPdfReplacement;
+          delete copy.originalMask;
+          delete copy.originalText;
           delete copy.replacedBlockId;
+          delete copy.styleModified;
         }
         return {
           ...pushHistory(state),

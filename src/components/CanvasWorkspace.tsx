@@ -22,6 +22,7 @@ export const CanvasWorkspace: React.FC<CanvasWorkspaceProps> = ({
   const pages = useEditorStore((s) => s.pages);
   const activePageId = useEditorStore((s) => s.activePageId);
   const zoom = useEditorStore((s) => s.zoom);
+  const uiScale = useEditorStore((s) => s.uiPrefs.uiScale);
   const setZoom = useEditorStore((s) => s.setZoom);
   const undo = useEditorStore((s) => s.undo);
   const redo = useEditorStore((s) => s.redo);
@@ -35,12 +36,13 @@ export const CanvasWorkspace: React.FC<CanvasWorkspaceProps> = ({
 
   const [dragState, setDragState] = useState<'none' | 'pdf' | 'image'>('none');
   const dragDepthRef = useRef(0);
+  const stageInnerRef = useRef<HTMLDivElement>(null);
 
   // Global keyboard shortcuts (Microsoft Word & Adobe Acrobat conventions)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      const isEditorTextArea = Boolean(target?.dataset?.editorText === 'true');
+      const isEditorTextArea = Boolean(target?.closest?.('[data-editor-text="true"]'));
       const isOtherInputFocused =
         !isEditorTextArea &&
         Boolean(
@@ -96,15 +98,23 @@ export const CanvasWorkspace: React.FC<CanvasWorkspaceProps> = ({
       if (mod && (selectedText || isEditorTextArea)) {
         const currentStyle = selectedText ?? state.textDefaults;
         const commitInline = (
-          res: { pageId: string; elementId: string; richHtml: string; text: string } | null
+          res: {
+            pageId: string;
+            elementId: string;
+            richHtml: string;
+            text: string;
+            changed: boolean;
+          } | null
         ): boolean => {
           if (!res) return false;
-          state.updateElement(
-            res.pageId,
-            res.elementId,
-            { richHtml: res.richHtml, text: res.text, styleModified: true },
-            true
-          );
+          if (res.changed) {
+            state.updateElement(
+              res.pageId,
+              res.elementId,
+              { richHtml: res.richHtml, text: res.text, styleModified: true },
+              true
+            );
+          }
           return true;
         };
 
@@ -290,18 +300,24 @@ export const CanvasWorkspace: React.FC<CanvasWorkspaceProps> = ({
     return () => el.removeEventListener('wheel', onWheel);
   }, [scrollContainerRef, setZoom]);
 
-  // Fit-width helper on initial mount for crisp viewing
+  // Fit-width helper on initial mount and whenever UI scale changes so large Senior Mode sidebars never clip the page
   useEffect(() => {
-    const el = scrollContainerRef.current;
-    const firstPage = useEditorStore.getState().pages[0];
-    if (!el || !firstPage) return;
-    const available = el.clientWidth - 96;
-    if (available > 300) {
-      const ideal = Math.min(1.05, Math.max(0.65, available / (firstPage.widthPt * PT_TO_PX)));
-      setZoom(ideal);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    const timer = window.setTimeout(() => {
+      const el = scrollContainerRef.current;
+      const state = useEditorStore.getState();
+      const targetPage =
+        state.pages.find((p) => p.id === state.activePageId) ?? state.pages[0];
+      if (!el || !targetPage) return;
+      const available = el.clientWidth - 96;
+      if (available > 260) {
+        const fitZoom = available / (targetPage.widthPt * PT_TO_PX);
+        if (state.zoom > fitZoom || uiScale === 100) {
+          setZoom(Math.min(1.05, Math.max(0.5, fitZoom)));
+        }
+      }
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [uiScale, scrollContainerRef, setZoom]);
 
   const handleDragEnter = useCallback((e: React.DragEvent) => {
     if (!e.dataTransfer.types.includes('Files')) return;
@@ -379,14 +395,17 @@ export const CanvasWorkspace: React.FC<CanvasWorkspaceProps> = ({
       onDragLeave={handleDragLeave}
       onDrop={(e) => void handleDrop(e)}
       onPointerDown={(e) => {
-        if (e.target === e.currentTarget) {
+        if (e.target === e.currentTarget || e.target === stageInnerRef.current) {
           selectElement(activePageId, null);
         }
       }}
       className="relative flex-1 overflow-auto bg-slate-200/80 px-6 py-8"
       data-zoom={zoom}
     >
-      <div className="flex flex-col items-center gap-8 min-w-max pb-16">
+      <div
+        ref={stageInnerRef}
+        className="flex flex-col items-center gap-8 min-w-max pb-16"
+      >
         {pages.map((page, idx) => (
           <PageView
             key={page.id}

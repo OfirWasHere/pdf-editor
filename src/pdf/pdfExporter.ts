@@ -162,7 +162,9 @@ function rasterizeUnicodeTextToPngBytes(el: TextElement): Uint8Array | null {
   const padX = el.isPdfReplacement ? 0 : 4 * pxPerPt;
   const padTop = el.isPdfReplacement ? 0 : 4 * pxPerPt;
   const maxLineWidth = Math.max(10, boxWidthPx - padX * 2);
-  const isRtl = el.direction === 'rtl';
+  const isRtl =
+    el.direction === 'rtl' ||
+    (!el.direction && /[\u0590-\u05FF\u0600-\u06FF]/.test(el.text));
 
   const runs = parseRichHtmlToRuns(el);
 
@@ -215,7 +217,12 @@ function rasterizeUnicodeTextToPngBytes(el: TextElement): Uint8Array | null {
   ctx.direction = isRtl ? 'rtl' : 'ltr';
 
   let cursorY = padTop;
-  for (const line of lines) {
+  for (const rawLine of lines) {
+    // Trim trailing whitespace segments so right/center alignment is pixel-accurate
+    const line = [...rawLine];
+    while (line.length > 0 && !line[line.length - 1].text.trim()) {
+      line.pop();
+    }
     const maxSizePx = line.reduce((m, seg) => Math.max(m, seg.sizePx), el.fontSize * pxPerPt);
     const totalLineWidth = line.reduce((s, seg) => s + seg.width, 0);
 
@@ -529,16 +536,18 @@ export async function exportDocumentToPdf(
         }
 
         const srcPage = srcDoc.getPage(pageIndex);
+        const intrinsicAngle = ((srcPage.getRotation()?.angle ?? 0) % 360 + 360) % 360;
+        const totalRotation = ((intrinsicAngle + pageModel.rotation) % 360) as 0 | 90 | 180 | 270;
         const embedded = await outDoc.embedPage(srcPage);
         // Anchor imported PDF page to the top-left so extending page height adds space below!
-        if (pageModel.rotation === 0) {
+        if (totalRotation === 0) {
           pdfPage.drawPage(embedded, {
             x: 0,
             y: pageModel.heightPt - embedded.height,
             width: embedded.width,
             height: embedded.height,
           });
-        } else if (pageModel.rotation === 90) {
+        } else if (totalRotation === 90) {
           pdfPage.drawPage(embedded, {
             x: 0,
             y: pageModel.heightPt,
@@ -546,7 +555,7 @@ export async function exportDocumentToPdf(
             height: embedded.height,
             rotate: degrees(-90),
           });
-        } else if (pageModel.rotation === 180) {
+        } else if (totalRotation === 180) {
           pdfPage.drawPage(embedded, {
             x: embedded.width,
             y: pageModel.heightPt,
