@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Download, Droplets, Hash, ImageDown, Scissors, X } from 'lucide-react';
 import { useEditorStore } from '../store/useEditorStore';
 import { exportCurrentDocument, exportPageAsPng } from '../utils/fileActions';
+import { t, tf } from '../utils/i18n';
 
 export const PageToolsModal: React.FC = () => {
   const open = useEditorStore((s) => s.pageToolsModalOpen);
@@ -13,6 +14,7 @@ export const PageToolsModal: React.FC = () => {
   const pageNumbers = useEditorStore((s) => s.pageNumbers);
   const updatePageNumbers = useEditorStore((s) => s.updatePageNumbers);
   const pushToast = useEditorStore((s) => s.pushToast);
+  const lang = useEditorStore((s) => s.uiPrefs.language);
 
   const [tab, setTab] = useState<'split' | 'watermark' | 'numbers'>('split');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -38,7 +40,7 @@ export const PageToolsModal: React.FC = () => {
   const handleExtractSelected = async () => {
     const subset = pages.filter((p) => selectedIds.includes(p.id));
     if (subset.length === 0) {
-      pushToast('Select at least one page to extract.', 'info');
+      pushToast(t(lang, 'toastSelectPageToExtract'), 'info');
       return;
     }
     await exportCurrentDocument(subset, `_extracted_${subset.length}p`);
@@ -55,12 +57,12 @@ export const PageToolsModal: React.FC = () => {
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="PDF Page Tools"
+        aria-label={t(lang, 'pageToolsModalTitle')}
         className="w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
       >
         <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
           <h2 className="text-base font-bold text-slate-900">
-            Split, Export PNG, Watermark &amp; Page Numbers
+            {t(lang, 'pageToolsModalTitle')}
           </h2>
           <button
             type="button"
@@ -75,9 +77,9 @@ export const PageToolsModal: React.FC = () => {
           <div className="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-lg">
             {(
               [
-                ['split', 'Split & PNG', Scissors],
-                ['watermark', 'Watermark', Droplets],
-                ['numbers', 'Page Numbers', Hash],
+                ['split', t(lang, 'ptTabSplit'), Scissors],
+                ['watermark', t(lang, 'ptTabWatermark'), Droplets],
+                ['numbers', t(lang, 'ptTabNumbers'), Hash],
               ] as const
             ).map(([k, label, Icon]) => (
               <button
@@ -100,7 +102,10 @@ export const PageToolsModal: React.FC = () => {
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-slate-800">
-                  Select pages to extract into a new PDF ({selectedIds.length}/{pages.length})
+                  {tf(lang, 'selectPagesToExtract', {
+                    selected: selectedIds.length,
+                    total: pages.length,
+                  })}
                 </span>
                 <div className="flex gap-2">
                   <button
@@ -108,14 +113,14 @@ export const PageToolsModal: React.FC = () => {
                     onClick={() => setSelectedIds(pages.map((p) => p.id))}
                     className="text-blue-600 hover:underline cursor-pointer"
                   >
-                    All
+                    {t(lang, 'all')}
                   </button>
                   <button
                     type="button"
                     onClick={() => setSelectedIds([])}
                     className="text-slate-500 hover:underline cursor-pointer"
                   >
-                    None
+                    {t(lang, 'none')}
                   </button>
                 </div>
               </div>
@@ -138,7 +143,7 @@ export const PageToolsModal: React.FC = () => {
                         onChange={() => togglePage(p.id)}
                         className="accent-blue-600"
                       />
-                      <span>Page {idx + 1}</span>
+                      <span>{tf(lang, 'pageOption', { n: idx + 1 })}</span>
                     </label>
                   );
                 })}
@@ -151,7 +156,7 @@ export const PageToolsModal: React.FC = () => {
                   className="flex-1 py-2 px-3 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span>Extract {selectedIds.length} Page(s) as PDF</span>
+                  <span>{tf(lang, 'extractPagesBtn', { n: selectedIds.length })}</span>
                 </button>
                 <button
                   type="button"
@@ -162,7 +167,7 @@ export const PageToolsModal: React.FC = () => {
                   className="py-2 px-3 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <ImageDown className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Save Active Page as PNG</span>
+                  <span>{t(lang, 'saveActivePagePngBtn')}</span>
                 </button>
               </div>
             </div>
@@ -171,7 +176,7 @@ export const PageToolsModal: React.FC = () => {
           {tab === 'watermark' && (
             <div className="space-y-3">
               <label className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 cursor-pointer">
-                <span className="font-semibold text-slate-800">Enable Diagonal Watermark</span>
+                <span className="font-semibold text-slate-800">{t(lang, 'enableWatermark')}</span>
                 <input
                   type="checkbox"
                   checked={watermark.enabled}
@@ -181,7 +186,7 @@ export const PageToolsModal: React.FC = () => {
               </label>
 
               <div className="space-y-1">
-                <span className="text-slate-600 font-medium">Watermark Text</span>
+                <span className="text-slate-600 font-medium">{t(lang, 'watermarkText')}</span>
                 <input
                   type="text"
                   dir="auto"
@@ -189,7 +194,7 @@ export const PageToolsModal: React.FC = () => {
                   onChange={(e) =>
                     updateWatermark({ text: e.target.value, enabled: true })
                   }
-                  placeholder="DRAFT / CONFIDENTIAL / טיוטה"
+                  placeholder={t(lang, 'watermarkPlaceholder')}
                   className="w-full h-9 px-2.5 rounded-lg border border-slate-300 text-slate-900"
                 />
                 <div className="flex flex-wrap gap-1 pt-1">
@@ -208,7 +213,7 @@ export const PageToolsModal: React.FC = () => {
 
               <div className="grid grid-cols-3 gap-2">
                 <label className="space-y-1">
-                  <span className="text-slate-500">Color</span>
+                  <span className="text-slate-500">{t(lang, 'color')}</span>
                   <input
                     type="color"
                     value={watermark.color}
@@ -217,7 +222,7 @@ export const PageToolsModal: React.FC = () => {
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="text-slate-500">Size (pt)</span>
+                  <span className="text-slate-500">{t(lang, 'sizePt')}</span>
                   <input
                     type="number"
                     min={20}
@@ -231,7 +236,7 @@ export const PageToolsModal: React.FC = () => {
                 </label>
                 <label className="space-y-1">
                   <span className="text-slate-500">
-                    Opacity ({Math.round(watermark.opacity * 100)}%)
+                    {t(lang, 'opacity')} ({Math.round(watermark.opacity * 100)}%)
                   </span>
                   <input
                     type="range"
@@ -252,7 +257,7 @@ export const PageToolsModal: React.FC = () => {
             <div className="space-y-3">
               <label className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 cursor-pointer">
                 <span className="font-semibold text-slate-800">
-                  Show Automatic Page Numbers on All Pages
+                  {t(lang, 'enablePageNumbers')}
                 </span>
                 <input
                   type="checkbox"
@@ -264,7 +269,7 @@ export const PageToolsModal: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-2">
                 <label className="space-y-1">
-                  <span className="text-slate-500">Format</span>
+                  <span className="text-slate-500">{t(lang, 'formatLabel')}</span>
                   <select
                     value={pageNumbers.format}
                     onChange={(e) =>
@@ -282,7 +287,7 @@ export const PageToolsModal: React.FC = () => {
                 </label>
 
                 <label className="space-y-1">
-                  <span className="text-slate-500">Position</span>
+                  <span className="text-slate-500">{t(lang, 'positionLabel')}</span>
                   <select
                     value={pageNumbers.position}
                     onChange={(e) =>
@@ -293,16 +298,16 @@ export const PageToolsModal: React.FC = () => {
                     }
                     className="w-full h-8 px-2 rounded border border-slate-200 bg-white"
                   >
-                    <option value="bottom-center">Bottom Center</option>
-                    <option value="bottom-right">Bottom Right</option>
-                    <option value="bottom-left">Bottom Left</option>
+                    <option value="bottom-center">{t(lang, 'posBottomCenter')}</option>
+                    <option value="bottom-right">{t(lang, 'posBottomRight')}</option>
+                    <option value="bottom-left">{t(lang, 'posBottomLeft')}</option>
                   </select>
                 </label>
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <label className="space-y-1">
-                  <span className="text-slate-500">Font Size (pt)</span>
+                  <span className="text-slate-500">{t(lang, 'fontSizePt')}</span>
                   <input
                     type="number"
                     min={8}
@@ -315,7 +320,7 @@ export const PageToolsModal: React.FC = () => {
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="text-slate-500">Color</span>
+                  <span className="text-slate-500">{t(lang, 'color')}</span>
                   <input
                     type="color"
                     value={pageNumbers.color}
@@ -334,7 +339,7 @@ export const PageToolsModal: React.FC = () => {
             onClick={() => setOpen(false)}
             className="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold cursor-pointer"
           >
-            Done
+            {t(lang, 'done')}
           </button>
         </div>
       </div>

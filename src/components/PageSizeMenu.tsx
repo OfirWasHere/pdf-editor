@@ -9,6 +9,7 @@ import {
 import { useEditorStore } from '../store/useEditorStore';
 import { PAGE_PRESETS, type Unit } from '../types/editor';
 import { formatUnitValue, ptToUnit, unitToPt } from '../utils/units';
+import { t, tf } from '../utils/i18n';
 
 interface PageSizeMenuProps {
   buttonLabel?: string;
@@ -37,13 +38,14 @@ function nudgeDelta(unit: Unit): number {
 }
 
 export const PageSizeMenu: React.FC<PageSizeMenuProps> = ({
-  buttonLabel = 'Page Size',
+  buttonLabel,
   align = 'left',
 }) => {
   const pages = useEditorStore((s) => s.pages);
   const activePageId = useEditorStore((s) => s.activePageId);
   const unit = useEditorStore((s) => s.unit);
   const setUnit = useEditorStore((s) => s.setUnit);
+  const lang = useEditorStore((s) => s.uiPrefs.language);
   const resizePage = useEditorStore((s) => s.resizePage);
   const resetPageSize = useEditorStore((s) => s.resetPageSize);
   const fitPageLengthToContent = useEditorStore((s) => s.fitPageLengthToContent);
@@ -112,7 +114,7 @@ export const PageSizeMenu: React.FC<PageSizeMenuProps> = ({
     const wVal = Number(widthInput);
     const hVal = Number(heightInput);
     if (!Number.isFinite(wVal) || !Number.isFinite(hVal) || wVal <= 0 || hVal <= 0) {
-      pushToast('Enter valid positive width and height values.', 'error');
+      pushToast(t(lang, 'toastInvalidDimensions'), 'error');
       return;
     }
     resizePage(targetPageId, unitToPt(wVal, unit), unitToPt(hVal, unit), isAll);
@@ -137,10 +139,10 @@ export const PageSizeMenu: React.FC<PageSizeMenuProps> = ({
             ? 'bg-blue-600 text-white shadow-sm'
             : 'text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200'
         }`}
-        title="Resize page width & length in pixels, mm, inches, or points"
+        title={t(lang, 'pageSizeBtnTitle')}
       >
         <Maximize2 className="w-3.5 h-3.5" />
-        <span>{buttonLabel}</span>
+        <span>{buttonLabel ?? t(lang, 'pageSize')}</span>
         <span className="text-[10px] opacity-75 hidden xl:inline">
           ({roundForUnit(ptToUnit(inspectedPage.widthPt, unit), unit)}×
           {roundForUnit(ptToUnit(inspectedPage.heightPt, unit), unit)} {unit})
@@ -156,7 +158,7 @@ export const PageSizeMenu: React.FC<PageSizeMenuProps> = ({
         >
           {/* Header & Unit Toggle */}
           <div className="flex items-center justify-between">
-            <span className="font-semibold text-slate-900">Page Size &amp; Dimensions</span>
+            <span className="font-semibold text-slate-900">{t(lang, 'pageSizeMenuTitle')}</span>
             <div className="inline-flex rounded-md bg-slate-100 p-0.5 border border-slate-200">
               {UNITS.map((u) => (
                 <button
@@ -177,22 +179,22 @@ export const PageSizeMenu: React.FC<PageSizeMenuProps> = ({
 
           {/* Page Selector */}
           <label className="block space-y-1">
-            <span className="text-[11px] font-medium text-slate-500">Target Page</span>
+            <span className="text-[11px] font-medium text-slate-500">{t(lang, 'targetPage')}</span>
             <select
               value={targetScope}
               onChange={(e) => setTargetScope(e.target.value)}
-              aria-label="Target page for resize or reset"
+              aria-label={t(lang, 'targetPage')}
               className="w-full h-8 px-2 text-xs border border-slate-200 rounded-md bg-white text-slate-800 focus:outline-none focus:border-blue-500"
             >
               <option value="current">
-                Current Page (Page {Math.max(1, activeIdx + 1)})
+                {tf(lang, 'currentPageOption', { n: Math.max(1, activeIdx + 1) })}
               </option>
               {pages.length > 1 && (
-                <option value="all">All Pages ({pages.length} pages)</option>
+                <option value="all">{tf(lang, 'allPagesOption', { n: pages.length })}</option>
               )}
               {pages.map((p, i) => (
                 <option key={p.id} value={p.id}>
-                  Page {i + 1} — {formatUnitValue(p.widthPt, unit)} ×{' '}
+                  {tf(lang, 'pageOption', { n: i + 1 })} — {formatUnitValue(p.widthPt, unit)} ×{' '}
                   {formatUnitValue(p.heightPt, unit)}
                 </option>
               ))}
@@ -210,7 +212,9 @@ export const PageSizeMenu: React.FC<PageSizeMenuProps> = ({
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
                 <label className="flex items-center justify-between text-[11px] text-slate-600">
-                  <span className="font-medium">Width ({unit})</span>
+                  <span className="font-medium">
+                    {t(lang, 'width')} ({unit})
+                  </span>
                 </label>
                 <input
                   type="number"
@@ -242,7 +246,9 @@ export const PageSizeMenu: React.FC<PageSizeMenuProps> = ({
 
               <div className="space-y-1">
                 <label className="flex items-center justify-between text-[11px] text-blue-700">
-                  <span className="font-semibold">Height / Length ({unit})</span>
+                  <span className="font-semibold">
+                    {t(lang, 'heightLength')} ({unit})
+                  </span>
                 </label>
                 <input
                   type="number"
@@ -278,7 +284,7 @@ export const PageSizeMenu: React.FC<PageSizeMenuProps> = ({
                 type="submit"
                 className="flex-1 py-1.5 px-2.5 rounded-md bg-blue-600 hover:bg-blue-500 text-white font-semibold cursor-pointer"
               >
-                Apply Dimensions
+                {t(lang, 'applyDimensions')}
               </button>
               <button
                 type="button"
@@ -290,18 +296,18 @@ export const PageSizeMenu: React.FC<PageSizeMenuProps> = ({
                     isAll
                   )
                 }
-                title="Swap Width & Height"
+                title={t(lang, 'swapTitle')}
                 className="py-1.5 px-2 rounded-md border border-slate-200 hover:bg-slate-100 text-slate-700 inline-flex items-center gap-1 cursor-pointer"
               >
                 <ArrowLeftRight className="w-3.5 h-3.5" />
-                <span>Swap</span>
+                <span>{t(lang, 'swap')}</span>
               </button>
             </div>
           </form>
 
           {/* Presets */}
           <div className="space-y-1 pt-2 border-t border-slate-100">
-            <span className="text-[11px] font-medium text-slate-500">Quick Presets</span>
+            <span className="text-[11px] font-medium text-slate-500">{t(lang, 'quickPresets')}</span>
             <div className="grid grid-cols-2 gap-1">
               {PAGE_PRESETS.slice(0, 6).map((preset) => (
                 <button
@@ -331,7 +337,7 @@ export const PageSizeMenu: React.FC<PageSizeMenuProps> = ({
                 className="w-full py-1.5 px-2.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-800 font-medium flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <ArrowUpDown className="w-3.5 h-3.5 text-blue-600" />
-                <span>Fit Length to Content</span>
+                <span>{t(lang, 'fitLengthToContent')}</span>
               </button>
             )}
 
@@ -341,8 +347,11 @@ export const PageSizeMenu: React.FC<PageSizeMenuProps> = ({
                 resetPageSize(targetPageId, isAll);
                 pushToast(
                   isAll
-                    ? `Returned all ${pages.length} pages to their original size`
-                    : `Returned page to original size (${formatUnitValue(origW, unit)} × ${formatUnitValue(origH, unit)})`,
+                    ? tf(lang, 'toastReturnedAllOriginal', { n: pages.length })
+                    : tf(lang, 'toastReturnedOneOriginal', {
+                        w: formatUnitValue(origW, unit),
+                        h: formatUnitValue(origH, unit),
+                      }),
                   'success'
                 );
               }}
@@ -351,8 +360,11 @@ export const PageSizeMenu: React.FC<PageSizeMenuProps> = ({
               <RotateCcw className="w-3.5 h-3.5" />
               <span>
                 {isAll
-                  ? `Return All Pages to Original Size`
-                  : `Return to Original (${formatUnitValue(origW, unit)} × ${formatUnitValue(origH, unit)})`}
+                  ? t(lang, 'returnAllPagesToOriginal')
+                  : tf(lang, 'returnToOriginalWithDims', {
+                      w: formatUnitValue(origW, unit),
+                      h: formatUnitValue(origH, unit),
+                    })}
               </span>
             </button>
           </div>

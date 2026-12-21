@@ -1,66 +1,67 @@
 import React from 'react';
 import { Keyboard, X } from 'lucide-react';
 import { useEditorStore } from '../store/useEditorStore';
+import { t, type I18nKey } from '../utils/i18n';
 
 interface ShortcutItem {
   keys: string[];
-  label: string;
+  labelKey: I18nKey;
 }
 
 interface ShortcutGroup {
-  title: string;
+  titleKey: I18nKey;
   items: ShortcutItem[];
 }
 
 const SHORTCUT_GROUPS: ShortcutGroup[] = [
   {
-    title: 'Text Formatting (Microsoft Word)',
+    titleKey: 'scGroupFormatting',
     items: [
-      { keys: ['Ctrl', 'B'], label: 'Bold text' },
-      { keys: ['Ctrl', 'I'], label: 'Italic text' },
-      { keys: ['Ctrl', 'U'], label: 'Underline text' },
-      { keys: ['Ctrl', ']'], label: 'Increase font size (+2 pt)' },
-      { keys: ['Ctrl', '['], label: 'Decrease font size (−2 pt)' },
-      { keys: ['Ctrl', 'Shift', 'L'], label: 'Align text Left' },
-      { keys: ['Ctrl', 'Shift', 'E'], label: 'Align text Center' },
-      { keys: ['Ctrl', 'Shift', 'R'], label: 'Align text Right' },
+      { keys: ['Ctrl', 'B'], labelKey: 'scBold' },
+      { keys: ['Ctrl', 'I'], labelKey: 'scItalic' },
+      { keys: ['Ctrl', 'U'], labelKey: 'scUnderline' },
+      { keys: ['Ctrl', ']'], labelKey: 'scIncreaseFont' },
+      { keys: ['Ctrl', '['], labelKey: 'scDecreaseFont' },
+      { keys: ['Ctrl', 'Shift', 'L'], labelKey: 'scAlignLeft' },
+      { keys: ['Ctrl', 'Shift', 'E'], labelKey: 'scAlignCenter' },
+      { keys: ['Ctrl', 'Shift', 'R'], labelKey: 'scAlignRight' },
     ],
   },
   {
-    title: 'Quick Tools (when not typing)',
+    titleKey: 'scGroupTools',
     items: [
-      { keys: ['V'], label: 'Select & Move tool' },
-      { keys: ['T'], label: 'Add Text Box tool' },
-      { keys: ['H'], label: 'Highlight marker tool' },
-      { keys: ['W'], label: 'Whiteout / Cover tool' },
-      { keys: ['D'], label: 'Draw / Sign freehand tool' },
-      { keys: ['Ctrl', 'Enter'], label: 'Insert new blank page' },
+      { keys: ['V'], labelKey: 'scToolSelect' },
+      { keys: ['T'], labelKey: 'scToolText' },
+      { keys: ['H'], labelKey: 'scToolHighlight' },
+      { keys: ['W'], labelKey: 'scToolWhiteout' },
+      { keys: ['D'], labelKey: 'scToolDraw' },
+      { keys: ['Ctrl', 'Enter'], labelKey: 'scBlankPage' },
     ],
   },
   {
-    title: 'Editing & Positioning',
+    titleKey: 'scGroupEditing',
     items: [
-      { keys: ['Ctrl', 'Z'], label: 'Undo (up to 60 steps)' },
-      { keys: ['Ctrl', 'Y'], label: 'Redo (or Ctrl + Shift + Z)' },
-      { keys: ['Ctrl', 'D'], label: 'Duplicate selected item' },
-      { keys: ['Del'], label: 'Delete selected item' },
-      { keys: ['↑ ↓ ← →'], label: 'Nudge selected item (2 pt)' },
-      { keys: ['Shift', '↑ ↓ ← →'], label: 'Nudge faster (10 pt)' },
-      { keys: ['Esc'], label: 'Stop typing / deselect / close menu' },
+      { keys: ['Ctrl', 'Z'], labelKey: 'scUndo' },
+      { keys: ['Ctrl', 'Y'], labelKey: 'scRedo' },
+      { keys: ['Ctrl', 'D'], labelKey: 'scDuplicate' },
+      { keys: ['Del'], labelKey: 'scDelete' },
+      { keys: ['↑ ↓ ← →'], labelKey: 'scNudge' },
+      { keys: ['Shift', '↑ ↓ ← →'], labelKey: 'scNudgeFast' },
+      { keys: ['Esc'], labelKey: 'scEsc' },
     ],
   },
   {
-    title: 'File, Zoom & View',
+    titleKey: 'scGroupFile',
     items: [
-      { keys: ['Ctrl', 'S'], label: 'Save & Download PDF' },
-      { keys: ['Ctrl', 'P'], label: 'Print PDF directly' },
-      { keys: ['Ctrl', 'F'], label: 'Find & Replace across all pages' },
-      { keys: ['Ctrl', '+'], label: 'Zoom in' },
-      { keys: ['Ctrl', '−'], label: 'Zoom out' },
-      { keys: ['Ctrl', '0'], label: 'Reset zoom to 100%' },
-      { keys: ['Ctrl', 'Wheel'], label: 'Smooth zoom in / out' },
-      { keys: ['Shift', 'Drop PDF'], label: 'Merge / append PDF pages' },
-      { keys: ['Ctrl', '/'], label: 'Open / close this Cheat Sheet (or ?)' },
+      { keys: ['Ctrl', 'S'], labelKey: 'scSave' },
+      { keys: ['Ctrl', 'P'], labelKey: 'scPrint' },
+      { keys: ['Ctrl', 'F'], labelKey: 'scFind' },
+      { keys: ['Ctrl', '+'], labelKey: 'scZoomIn' },
+      { keys: ['Ctrl', '−'], labelKey: 'scZoomOut' },
+      { keys: ['Ctrl', '0'], labelKey: 'scZoomReset' },
+      { keys: ['Ctrl', 'Wheel'], labelKey: 'scZoomWheel' },
+      { keys: ['Shift', 'Drop PDF'], labelKey: 'scMergeDrop' },
+      { keys: ['Ctrl', '/'], labelKey: 'scOpenCheatSheet' },
     ],
   },
 ];
@@ -68,6 +69,7 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
 export const ShortcutsModal: React.FC = () => {
   const shortcutsOpen = useEditorStore((s) => s.shortcutsOpen);
   const setShortcutsOpen = useEditorStore((s) => s.setShortcutsOpen);
+  const lang = useEditorStore((s) => s.uiPrefs.language);
 
   if (!shortcutsOpen) return null;
 
@@ -81,7 +83,7 @@ export const ShortcutsModal: React.FC = () => {
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Keyboard Shortcuts Cheat Sheet"
+        aria-label={t(lang, 'shortcutsModalTitle')}
         className="w-full max-w-3xl max-h-[90vh] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
       >
         {/* Header */}
@@ -92,17 +94,17 @@ export const ShortcutsModal: React.FC = () => {
             </div>
             <div>
               <h2 className="text-base font-bold text-slate-900">
-                Keyboard Shortcuts Cheat Sheet
+                {t(lang, 'shortcutsModalTitle')}
               </h2>
               <p className="text-xs text-slate-500">
-                Word-style formatting shortcuts work both while typing and when a text box is selected (use Cmd on Mac)
+                {t(lang, 'shortcutsModalSubtitle')}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={() => setShortcutsOpen(false)}
-            aria-label="Close shortcuts cheat sheet"
+            aria-label={t(lang, 'dismiss')}
             className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200 hover:text-slate-900 cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -113,22 +115,22 @@ export const ShortcutsModal: React.FC = () => {
         <div className="flex-1 overflow-y-auto p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
           {SHORTCUT_GROUPS.map((group) => (
             <section
-              key={group.title}
+              key={group.titleKey}
               className="rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 space-y-2"
             >
               <h3 className="text-xs font-bold uppercase tracking-wider text-blue-700 pb-1 border-b border-slate-200">
-                {group.title}
+                {t(lang, group.titleKey)}
               </h3>
               <ul className="space-y-1.5">
                 {group.items.map((item) => (
                   <li
-                    key={item.label}
+                    key={item.labelKey}
                     className="flex items-center justify-between gap-2 text-xs"
                   >
-                    <span className="text-slate-700">{item.label}</span>
-                    <span className="flex items-center gap-1 shrink-0">
+                    <span className="text-slate-700">{t(lang, item.labelKey)}</span>
+                    <span dir="ltr" className="flex items-center gap-1 shrink-0">
                       {item.keys.map((k, idx) => (
-                        <React.Fragment key={`${item.label}_${k}_${idx}`}>
+                        <React.Fragment key={`${item.labelKey}_${k}_${idx}`}>
                           {idx > 0 && (
                             <span className="text-[10px] text-slate-400">+</span>
                           )}
@@ -146,16 +148,24 @@ export const ShortcutsModal: React.FC = () => {
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
+        <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500 gap-2">
           <span>
-            Tip: Press <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-300 font-mono text-[11px] text-slate-800">Ctrl</kbd> + <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-300 font-mono text-[11px] text-slate-800">/</kbd> or <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-300 font-mono text-[11px] text-slate-800">?</kbd> anytime to open this list.
+            {t(lang, 'shortcutsTipPrefix')}{' '}
+            <span dir="ltr" className="inline-flex items-center gap-1">
+              <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-300 font-mono text-[11px] text-slate-800">Ctrl</kbd>
+              <span>+</span>
+              <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-300 font-mono text-[11px] text-slate-800">/</kbd>
+            </span>{' '}
+            {t(lang, 'shortcutsTipOr')}{' '}
+            <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-300 font-mono text-[11px] text-slate-800">?</kbd>{' '}
+            {t(lang, 'shortcutsTipSuffix')}
           </span>
           <button
             type="button"
             onClick={() => setShortcutsOpen(false)}
-            className="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold cursor-pointer"
+            className="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold cursor-pointer shrink-0"
           >
-            Got it
+            {t(lang, 'gotIt')}
           </button>
         </div>
       </div>

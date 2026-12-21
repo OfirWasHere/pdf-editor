@@ -3,6 +3,7 @@ import { exportDocumentToPdf } from '../pdf/pdfExporter';
 import { useEditorStore } from '../store/useEditorStore';
 import { PAGE_PRESETS, type ImageElement, type PageModel } from '../types/editor';
 import { createId, cssFontFamily } from './units';
+import { t, tf } from './i18n';
 
 export async function openPdfFile(file: File, append = false): Promise<void> {
   const store = useEditorStore.getState();
@@ -10,16 +11,17 @@ export async function openPdfFile(file: File, append = false): Promise<void> {
   try {
     const { title, pages } = await loadPdfFile(file);
     store.loadImportedDocument(title, pages, append);
+    const lang = store.uiPrefs.language;
     store.pushToast(
       append
-        ? `Appended ${pages.length} page${pages.length === 1 ? '' : 's'} from "${file.name}"`
-        : `Opened "${file.name}" (${pages.length} page${pages.length === 1 ? '' : 's'})`,
+        ? tf(lang, 'toastAppendedPdf', { n: pages.length, name: file.name })
+        : tf(lang, 'toastOpenedPdf', { n: pages.length, name: file.name }),
       'success'
     );
   } catch (err) {
     console.error('Failed to open PDF:', err);
     store.pushToast(
-      `Could not open "${file.name}". Make sure it is a valid PDF file.`,
+      tf(store.uiPrefs.language, 'toastOpenPdfError', { name: file.name }),
       'error'
     );
   } finally {
@@ -140,7 +142,7 @@ export async function importImagesAsPages(files: File[]): Promise<void> {
   if (createdPages.length > 0) {
     store.loadImportedDocument(store.title, createdPages, true);
     store.pushToast(
-      `Added ${createdPages.length} image page${createdPages.length === 1 ? '' : 's'}`,
+      tf(store.uiPrefs.language, 'toastAddedImagePages', { n: createdPages.length }),
       'success'
     );
   }
@@ -176,10 +178,13 @@ export async function exportCurrentDocument(
       .replace(/[<>:"/\\|?*]+/g, '_');
     const finalName = `${baseName}${filenameSuffix}.pdf`;
     downloadBlob(blob, finalName);
-    store.pushToast(`Exported "${finalName}"`, 'success');
+    store.pushToast(
+      tf(store.uiPrefs.language, 'toastExportedPdf', { name: finalName }),
+      'success'
+    );
   } catch (err) {
     console.error('Export failed:', err);
-    store.pushToast('Failed to export PDF. Please check console for details.', 'error');
+    store.pushToast(t(store.uiPrefs.language, 'toastExportFailed'), 'error');
   } finally {
     store.setIsExporting(false);
   }
@@ -222,7 +227,7 @@ export async function printCurrentDocument(): Promise<void> {
     };
   } catch (err) {
     console.error('Print failed:', err);
-    store.pushToast('Could not prepare document for printing.', 'error');
+    store.pushToast(t(store.uiPrefs.language, 'toastPrintFailed'), 'error');
   } finally {
     store.setIsExporting(false);
   }
@@ -394,7 +399,10 @@ export async function exportPageAsPng(pageId: string): Promise<void> {
     if (!blob) return;
     const baseName = (store.title.trim() || 'document').replace(/[<>:"/\\|?*]+/g, '_');
     downloadBlob(blob, `${baseName}_page_${pageIdx + 1}.png`);
-    store.pushToast(`Saved Page ${pageIdx + 1} as PNG`, 'success');
+    store.pushToast(
+      tf(store.uiPrefs.language, 'toastSavedPng', { n: pageIdx + 1 }),
+      'success'
+    );
   }, 'image/png');
 }
 

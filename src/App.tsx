@@ -20,7 +20,7 @@ import {
   saveAutoSaveSession,
   type SavedSessionPayload,
 } from './utils/autoSave';
-import { t } from './utils/i18n';
+import { t, tf } from './utils/i18n';
 
 export const App: React.FC = () => {
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
@@ -86,9 +86,9 @@ export const App: React.FC = () => {
         pendingSession.pageNumbers
       );
       setPendingSession(null);
-      pushToast(`Restored "${pendingSession.title}"`, 'success');
+      pushToast(tf(uiPrefs.language, 'toastRestoredSession', { title: pendingSession.title }), 'success');
     } catch {
-      pushToast('Could not restore previous session.', 'error');
+      pushToast(t(uiPrefs.language, 'toastRestoreFailed'), 'error');
       setPendingSession(null);
     }
   };
@@ -123,7 +123,7 @@ export const App: React.FC = () => {
             <History className="w-3.5 h-3.5 text-blue-600 shrink-0" />
             <span>
               {t(lang, 'restoreSession')}: <strong>{pendingSession.title}</strong> (
-              {pendingSession.pages.length}p)
+              {tf(lang, 'pagesShort', { n: pendingSession.pages.length })})
             </span>
           </span>
           <div className="flex items-center gap-1.5">

@@ -55,7 +55,7 @@ import {
   type InlineCommand,
 } from '../utils/richText';
 import { FONT_OPTIONS, ensureFontKeyLoaded } from '../utils/fonts';
-import { t } from '../utils/i18n';
+import { t, tf, toolLabel } from '../utils/i18n';
 import { PageSizeMenu } from './PageSizeMenu';
 
 const TABS: Array<{ id: RibbonTab; label: string; accent?: string }> = [
@@ -170,7 +170,7 @@ export const Ribbon: React.FC = () => {
       addElement(activePage.id, el);
       setActiveTool('select');
     } catch {
-      pushToast('Could not insert image. Try PNG or JPG.', 'error');
+      pushToast(t(lang, 'toastImageInsertError'), 'error');
     }
   };
 
@@ -219,9 +219,9 @@ export const Ribbon: React.FC = () => {
 
         <div className="hidden md:flex items-center gap-2 pb-1 text-[11px] text-slate-500">
           <span>
-            Tool:{' '}
-            <strong className="text-slate-700 capitalize">
-              {activeTool.replace(/-/g, ' ')}
+            {t(lang, 'toolLabel')}:{' '}
+            <strong className="text-slate-700">
+              {toolLabel(lang, activeTool)}
             </strong>
           </span>
         </div>
@@ -237,29 +237,29 @@ export const Ribbon: React.FC = () => {
                 type="button"
                 onClick={() => setActiveTool('select')}
                 className={toolBtnClass('select')}
-                title="Select & Move (Esc)"
+                title={t(lang, 'selectTitle')}
               >
                 <MousePointer2 className="w-3.5 h-3.5" />
-                <span>Select</span>
+                <span>{t(lang, 'select')}</span>
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTool('text')}
                 className={toolBtnClass('text')}
-                title="Click anywhere on a page to add text"
+                title={t(lang, 'addTextTitle')}
               >
                 <Type className="w-3.5 h-3.5" />
-                <span>Add Text</span>
+                <span>{t(lang, 'addText')}</span>
               </button>
               {activePage?.source && (
                 <button
                   type="button"
                   onClick={() => setActiveTool('edit-pdf-text')}
                   className={toolBtnClass('edit-pdf-text', true)}
-                  title="Click existing PDF text to edit it in place"
+                  title={t(lang, 'editPdfTextTitle')}
                 >
                   <ScanText className="w-3.5 h-3.5" />
-                  <span>Edit PDF Text</span>
+                  <span>{t(lang, 'editPdfText')}</span>
                 </button>
               )}
             </div>
@@ -287,38 +287,38 @@ export const Ribbon: React.FC = () => {
               >
                 {selectedTextEl?.originalFontName && (
                   <option value="__original__">
-                    Original ({selectedTextEl.originalFontName})
+                    {tf(lang, 'fontOriginal', { name: selectedTextEl.originalFontName })}
                   </option>
                 )}
-                <optgroup label="Sans-Serif">
+                <optgroup label={t(lang, 'fontCatSans')}>
                   {FONT_OPTIONS.filter((f) => f.category === 'sans').map((f) => (
                     <option key={f.key} value={f.key}>
                       {f.label}
                     </option>
                   ))}
                 </optgroup>
-                <optgroup label="Hebrew / עברית">
+                <optgroup label={t(lang, 'fontCatHebrew')}>
                   {FONT_OPTIONS.filter((f) => f.category === 'hebrew').map((f) => (
                     <option key={f.key} value={f.key}>
                       {f.label}
                     </option>
                   ))}
                 </optgroup>
-                <optgroup label="Serif">
+                <optgroup label={t(lang, 'fontCatSerif')}>
                   {FONT_OPTIONS.filter((f) => f.category === 'serif').map((f) => (
                     <option key={f.key} value={f.key}>
                       {f.label}
                     </option>
                   ))}
                 </optgroup>
-                <optgroup label="Monospace">
+                <optgroup label={t(lang, 'fontCatMono')}>
                   {FONT_OPTIONS.filter((f) => f.category === 'mono').map((f) => (
                     <option key={f.key} value={f.key}>
                       {f.label}
                     </option>
                   ))}
                 </optgroup>
-                <optgroup label="Handwriting">
+                <optgroup label={t(lang, 'fontCatHandwriting')}>
                   {FONT_OPTIONS.filter((f) => f.category === 'handwriting').map((f) => (
                     <option key={f.key} value={f.key}>
                       {f.label}
@@ -355,7 +355,7 @@ export const Ribbon: React.FC = () => {
                       ? 'bg-blue-100 text-blue-700'
                       : 'text-slate-700 hover:bg-slate-100'
                   }`}
-                  title="Bold selected text (Ctrl+B)"
+                  title={t(lang, 'boldTitle')}
                 >
                   <Bold className="w-3.5 h-3.5" />
                 </button>
@@ -370,7 +370,7 @@ export const Ribbon: React.FC = () => {
                       ? 'bg-blue-100 text-blue-700'
                       : 'text-slate-700 hover:bg-slate-100'
                   }`}
-                  title="Italic selected text (Ctrl+I)"
+                  title={t(lang, 'italicTitle')}
                 >
                   <Italic className="w-3.5 h-3.5" />
                 </button>
@@ -388,7 +388,7 @@ export const Ribbon: React.FC = () => {
                       ? 'bg-blue-100 text-blue-700'
                       : 'text-slate-700 hover:bg-slate-100'
                   }`}
-                  title="Underline selected text (Ctrl+U)"
+                  title={t(lang, 'underlineTitle')}
                 >
                   <Underline className="w-3.5 h-3.5" />
                 </button>
@@ -396,7 +396,7 @@ export const Ribbon: React.FC = () => {
 
               <label
                 className="flex items-center gap-1 px-1.5 py-1 rounded-md hover:bg-slate-100 cursor-pointer"
-                title="Text color (applies to selected text)"
+                title={t(lang, 'textColorTitle')}
               >
                 <span className="text-xs font-bold text-slate-700">A</span>
                 <input
@@ -436,7 +436,13 @@ export const Ribbon: React.FC = () => {
                         ? 'bg-blue-100 text-blue-700'
                         : 'text-slate-700 hover:bg-slate-100'
                     }`}
-                    title={`Align ${align}`}
+                    title={
+                      align === 'left'
+                        ? t(lang, 'alignLeftTitle')
+                        : align === 'center'
+                        ? t(lang, 'alignCenterTitle')
+                        : t(lang, 'alignRightTitle')
+                    }
                   >
                     <Icon className="w-3.5 h-3.5" />
                   </button>
@@ -451,20 +457,20 @@ export const Ribbon: React.FC = () => {
                 onClick={duplicateSelectedElement}
                 disabled={!selectedElementId}
                 className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-xs text-slate-700 hover:bg-slate-100 disabled:opacity-35 cursor-pointer disabled:cursor-default"
-                title="Duplicate selected (Ctrl+D)"
+                title={t(lang, 'duplicateTitle')}
               >
                 <Copy className="w-3.5 h-3.5" />
-                <span className="hidden xl:inline">Duplicate</span>
+                <span className="hidden xl:inline">{t(lang, 'duplicate')}</span>
               </button>
               <button
                 type="button"
                 onClick={deleteSelectedElement}
                 disabled={!selectedElementId}
                 className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-xs text-rose-600 hover:bg-rose-50 disabled:opacity-35 cursor-pointer disabled:cursor-default"
-                title="Delete selected (Del)"
+                title={t(lang, 'deleteTitle')}
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                <span className="hidden xl:inline">Delete</span>
+                <span className="hidden xl:inline">{t(lang, 'delete')}</span>
               </button>
             </div>
           </>
@@ -492,7 +498,7 @@ export const Ribbon: React.FC = () => {
               <button
                 type="button"
                 onClick={() => imagesToPdfInputRef.current?.click()}
-                title="Import multiple images as full PDF pages"
+                title={t(lang, 'imagesToPdfTitle')}
                 className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
               >
                 <Images className="w-3.5 h-3.5 text-teal-600" />
@@ -528,7 +534,7 @@ export const Ribbon: React.FC = () => {
               <button
                 type="button"
                 onClick={() => insertQuickStamp('check')}
-                title="Insert Checkmark ✓"
+                title={t(lang, 'stampCheckTitle')}
                 className="px-2 py-1.5 rounded-md text-xs font-bold text-emerald-700 hover:bg-emerald-50 cursor-pointer"
               >
                 <Check className="w-3.5 h-3.5" />
@@ -536,7 +542,7 @@ export const Ribbon: React.FC = () => {
               <button
                 type="button"
                 onClick={() => insertQuickStamp('cross')}
-                title="Insert Cross ✗"
+                title={t(lang, 'stampCrossTitle')}
                 className="px-2 py-1.5 rounded-md text-xs font-bold text-rose-600 hover:bg-rose-50 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
@@ -544,16 +550,16 @@ export const Ribbon: React.FC = () => {
               <button
                 type="button"
                 onClick={() => insertQuickStamp('date')}
-                title="Insert Today's Date"
+                title={t(lang, 'stampDateTitle')}
                 className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
               >
                 <Calendar className="w-3.5 h-3.5 text-blue-600" />
-                <span>Date</span>
+                <span>{t(lang, 'stampDate')}</span>
               </button>
               <button
                 type="button"
                 onClick={() => insertQuickStamp('checkbox')}
-                title="Insert Checkbox item ☐"
+                title={t(lang, 'stampCheckboxTitle')}
                 className="px-2 py-1.5 rounded-md text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
               >
                 ☐
@@ -600,7 +606,7 @@ export const Ribbon: React.FC = () => {
                 type="color"
                 value={drawColor}
                 onChange={(e) => setDrawColor(e.target.value)}
-                title="Pen color"
+                title={t(lang, 'penColorTitle')}
                 className="w-6 h-6 rounded border border-slate-200 cursor-pointer"
               />
               <select
@@ -623,7 +629,7 @@ export const Ribbon: React.FC = () => {
           <>
             {/* Page Size Menu & Presets */}
             <div className="flex items-center gap-1.5 pr-2 border-r border-slate-200">
-              <PageSizeMenu buttonLabel="Page Size" />
+              <PageSizeMenu buttonLabel={t(lang, 'pageSize')} />
               <select
                 aria-label="Page size preset"
                 value={
@@ -642,7 +648,7 @@ export const Ribbon: React.FC = () => {
                 className="h-7 px-2 text-xs border border-slate-200 rounded-md bg-white text-slate-800"
               >
                 <option value="custom" disabled>
-                  Custom Size
+                  {t(lang, 'customSize')}
                 </option>
                 {PAGE_PRESETS.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -655,7 +661,7 @@ export const Ribbon: React.FC = () => {
             {/* Custom Width & Page Length */}
             <div className="flex items-center gap-1.5 pr-2 border-r border-slate-200">
               <label className="flex items-center gap-1 text-xs text-slate-600">
-                <span className="font-medium">Width</span>
+                <span className="font-medium">{t(lang, 'width')}</span>
                 <input
                   type="number"
                   step={unit === 'in' ? 0.25 : unit === 'px' ? 10 : 5}
@@ -676,7 +682,7 @@ export const Ribbon: React.FC = () => {
               </label>
 
               <label className="flex items-center gap-1 text-xs text-slate-600">
-                <span className="font-semibold text-blue-700">Length</span>
+                <span className="font-semibold text-blue-700">{t(lang, 'length')}</span>
                 <input
                   type="number"
                   step={unit === 'in' ? 0.5 : unit === 'px' ? 20 : 10}
@@ -715,7 +721,7 @@ export const Ribbon: React.FC = () => {
                   onChange={(e) => setApplyToAll(e.target.checked)}
                   className="rounded border-slate-300"
                 />
-                <span>All</span>
+                <span>{t(lang, 'all')}</span>
               </label>
             </div>
 
@@ -729,7 +735,7 @@ export const Ribbon: React.FC = () => {
                     resizePage(activePage.id, activePage.heightPt, activePage.widthPt, applyToAll);
                   }
                 }}
-                title="Portrait orientation"
+                title={t(lang, 'portraitTitle')}
                 className={`p-1.5 rounded-md cursor-pointer ${
                   activePage.heightPt >= activePage.widthPt
                     ? 'bg-blue-100 text-blue-700'
@@ -746,7 +752,7 @@ export const Ribbon: React.FC = () => {
                     resizePage(activePage.id, activePage.heightPt, activePage.widthPt, applyToAll);
                   }
                 }}
-                title="Landscape orientation"
+                title={t(lang, 'landscapeTitle')}
                 className={`p-1.5 rounded-md cursor-pointer ${
                   activePage.widthPt > activePage.heightPt
                     ? 'bg-blue-100 text-blue-700'
@@ -758,11 +764,11 @@ export const Ribbon: React.FC = () => {
               <button
                 type="button"
                 onClick={() => fitPageLengthToContent(activePage.id)}
-                title="Automatically fit page length to content"
+                title={t(lang, 'fitLengthTitle')}
                 className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-xs font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 cursor-pointer"
               >
                 <ArrowUpDown className="w-3.5 h-3.5" />
-                <span>Fit Length</span>
+                <span>{t(lang, 'fitLength')}</span>
               </button>
               <button
                 type="button"
@@ -770,16 +776,16 @@ export const Ribbon: React.FC = () => {
                   resetPageSize(activePage.id, applyToAll);
                   pushToast(
                     applyToAll
-                      ? 'Returned all pages to original size'
-                      : 'Returned page to original size',
+                      ? t(lang, 'toastReturnedAllOriginalShort')
+                      : t(lang, 'toastReturnedPageOriginalShort'),
                     'success'
                   );
                 }}
-                title="Return page to original size"
+                title={t(lang, 'originalSizeTitle')}
                 className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-xs font-medium text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>Original Size</span>
+                <span>{t(lang, 'originalSize')}</span>
               </button>
             </div>
 
@@ -788,7 +794,7 @@ export const Ribbon: React.FC = () => {
               <button
                 type="button"
                 onClick={() => rotatePage(activePage.id, -90)}
-                title="Rotate page 90° counter-clockwise"
+                title={t(lang, 'rotateCcwTitle')}
                 className="p-1.5 rounded-md text-slate-700 hover:bg-slate-100 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -796,7 +802,7 @@ export const Ribbon: React.FC = () => {
               <button
                 type="button"
                 onClick={() => rotatePage(activePage.id, 90)}
-                title="Rotate page 90° clockwise"
+                title={t(lang, 'rotateCwTitle')}
                 className="p-1.5 rounded-md text-slate-700 hover:bg-slate-100 cursor-pointer"
               >
                 <RotateCw className="w-3.5 h-3.5" />
@@ -804,9 +810,9 @@ export const Ribbon: React.FC = () => {
 
               <label
                 className="inline-flex items-center gap-1 px-2 py-1 rounded-md hover:bg-slate-100 text-xs text-slate-700 cursor-pointer"
-                title="Page background color"
+                title={t(lang, 'pageBgTitle')}
               >
-                <span>Bg</span>
+                <span>{t(lang, 'bgShort')}</span>
                 <input
                   type="color"
                   value={activePage.backgroundColor}
@@ -825,10 +831,10 @@ export const Ribbon: React.FC = () => {
                     ? 'bg-slate-200/80 text-slate-900 font-medium'
                     : 'text-slate-600 hover:bg-slate-100'
                 }`}
-                title="Toggle Word margin guides"
+                title={t(lang, 'marginsToggleTitle')}
               >
                 <Ruler className="w-3.5 h-3.5" />
-                <span className="hidden xl:inline">Margins</span>
+                <span className="hidden xl:inline">{t(lang, 'margins')}</span>
               </button>
 
               <button
@@ -842,7 +848,7 @@ export const Ribbon: React.FC = () => {
               <button
                 type="button"
                 onClick={() => void exportPageAsPng(activePage.id)}
-                title="Save current page as PNG image"
+                title={t(lang, 'exportPngTitle')}
                 className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
               >
                 <ImageDown className="w-3.5 h-3.5 text-emerald-600" />
@@ -852,7 +858,7 @@ export const Ribbon: React.FC = () => {
               <button
                 type="button"
                 onClick={() => duplicatePage(activePage.id)}
-                title="Duplicate current page"
+                title={t(lang, 'duplicatePageTitle')}
                 className="p-1.5 rounded-md text-slate-700 hover:bg-slate-100 cursor-pointer"
               >
                 <Copy className="w-3.5 h-3.5" />
@@ -861,7 +867,7 @@ export const Ribbon: React.FC = () => {
                 type="button"
                 onClick={() => deletePage(activePage.id)}
                 disabled={pages.length <= 1}
-                title="Delete current page"
+                title={t(lang, 'deletePageTitle')}
                 className="p-1.5 rounded-md text-rose-600 hover:bg-rose-50 disabled:opacity-35 cursor-pointer disabled:cursor-default"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -877,10 +883,10 @@ export const Ribbon: React.FC = () => {
                 type="button"
                 onClick={() => setActiveTool('edit-pdf-text')}
                 className={toolBtnClass('edit-pdf-text', true)}
-                title="Detect and edit existing text inside an imported PDF"
+                title={t(lang, 'editExistingTextTitle')}
               >
                 <ScanText className="w-3.5 h-3.5" />
-                <span>Edit Existing Text</span>
+                <span>{t(lang, 'editExistingText')}</span>
               </button>
               <button
                 type="button"
@@ -888,7 +894,7 @@ export const Ribbon: React.FC = () => {
                 className={toolBtnClass('select')}
               >
                 <MousePointer2 className="w-3.5 h-3.5" />
-                <span>Select</span>
+                <span>{t(lang, 'select')}</span>
               </button>
               <button
                 type="button"
@@ -896,7 +902,7 @@ export const Ribbon: React.FC = () => {
                 className={toolBtnClass('text')}
               >
                 <Type className="w-3.5 h-3.5" />
-                <span>Add Text</span>
+                <span>{t(lang, 'addText')}</span>
               </button>
             </div>
 
@@ -905,7 +911,7 @@ export const Ribbon: React.FC = () => {
                 type="button"
                 onClick={() => setActiveTool('whiteout')}
                 className={toolBtnClass('whiteout')}
-                title="Draw a whiteout cover box over existing PDF content"
+                title={t(lang, 'whiteoutTitle')}
               >
                 <Eraser className="w-3.5 h-3.5" />
                 <span>{t(lang, 'whiteout')}</span>
@@ -914,7 +920,7 @@ export const Ribbon: React.FC = () => {
                 type="button"
                 onClick={() => setActiveTool('redact')}
                 className={toolBtnClass('redact')}
-                title="Draw a solid black redaction bar over sensitive information"
+                title={t(lang, 'redactTitle')}
               >
                 <ShieldAlert className="w-3.5 h-3.5" />
                 <span>{t(lang, 'redact')}</span>
@@ -924,7 +930,7 @@ export const Ribbon: React.FC = () => {
                 type="button"
                 onClick={() => setActiveTool('highlight')}
                 className={toolBtnClass('highlight')}
-                title="Highlight a region"
+                title={t(lang, 'highlightTitle')}
               >
                 <Highlighter className="w-3.5 h-3.5" />
                 <span>{t(lang, 'highlight')}</span>
@@ -944,7 +950,7 @@ export const Ribbon: React.FC = () => {
                         : 'border-slate-300'
                     }`}
                     style={{ backgroundColor: c }}
-                    title="Highlight color"
+                    title={t(lang, 'highlightColorTitle')}
                   />
                 ))}
               </div>

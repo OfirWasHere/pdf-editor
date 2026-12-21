@@ -18,10 +18,10 @@ import { t } from '../utils/i18n';
 import type { Unit } from '../types/editor';
 
 const SCALE_PRESETS = [
-  { label: 'Compact', value: 85, hint: 'Small screens' },
-  { label: 'Standard', value: 100, hint: 'Default' },
-  { label: 'Large', value: 120, hint: 'Big screens' },
-  { label: 'Extra Large', value: 140, hint: 'Big letters' },
+  { labelKey: 'scaleCompact' as const, value: 85, hintKey: 'scaleCompactHint' as const },
+  { labelKey: 'scaleStandard' as const, value: 100, hintKey: 'scaleStandardHint' as const },
+  { labelKey: 'scaleLarge' as const, value: 120, hintKey: 'scaleLargeHint' as const },
+  { labelKey: 'scaleExtraLarge' as const, value: 140, hintKey: 'scaleExtraLargeHint' as const },
 ];
 
 const DEFAULT_FONT_SIZES = [11, 12, 14, 16, 18, 20, 24];
@@ -173,19 +173,16 @@ export const OptionsModal: React.FC = () => {
               type="button"
               onClick={() => {
                 applySeniorMode();
-                pushToast(
-                  'Easy Reading (Senior Mode) enabled: big letters, high contrast, and button labels',
-                  'success'
-                );
+                pushToast(t(lang, 'toastSeniorEnabled'), 'success');
               }}
-              className="text-left p-3.5 rounded-xl border-2 border-blue-500 bg-blue-50/70 hover:bg-blue-100/70 transition-colors cursor-pointer"
+              className="text-start p-3.5 rounded-xl border-2 border-blue-500 bg-blue-50/70 hover:bg-blue-100/70 transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-2 font-bold text-blue-900">
                 <Sparkles className="w-4 h-4 text-blue-600 shrink-0" />
-                <span>Easy Reading (Senior Mode)</span>
+                <span>{t(lang, 'seniorModeTitle')}</span>
               </div>
               <p className="text-xs text-blue-800/80 mt-1">
-                Big UI letters (135%), high contrast, bold labels, and 16pt default text.
+                {t(lang, 'seniorModeDesc')}
               </p>
             </button>
 
@@ -198,16 +195,16 @@ export const OptionsModal: React.FC = () => {
                   boldUiText: false,
                   alwaysShowLabels: false,
                 });
-                pushToast('Compact Mode enabled for smaller screens (85% UI)', 'info');
+                pushToast(t(lang, 'toastCompactEnabled'), 'info');
               }}
-              className="text-left p-3.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 transition-colors cursor-pointer"
+              className="text-start p-3.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-2 font-bold text-slate-900">
                 <Monitor className="w-4 h-4 text-slate-600 shrink-0" />
-                <span>Compact (Small Screen)</span>
+                <span>{t(lang, 'compactModeTitle')}</span>
               </div>
               <p className="text-xs text-slate-600 mt-1">
-                Tighter toolbars (85%) so more of your PDF fits on smaller laptops.
+                {t(lang, 'compactModeDesc')}
               </p>
             </button>
           </div>
@@ -217,7 +214,7 @@ export const OptionsModal: React.FC = () => {
             <div className="flex items-center justify-between">
               <h3 className="font-semibold text-slate-900 flex items-center gap-1.5">
                 <Eye className="w-4 h-4 text-blue-600" />
-                <span>Interface Size (Buttons &amp; Menu Letters)</span>
+                <span>{t(lang, 'interfaceSize')}</span>
               </h3>
               <span className="px-2 py-0.5 rounded-md bg-blue-100 text-blue-800 font-bold text-xs">
                 {uiPrefs.uiScale}%
@@ -238,13 +235,13 @@ export const OptionsModal: React.FC = () => {
                         : 'border-slate-200 hover:border-blue-300 hover:bg-blue-50/40 text-slate-800'
                     }`}
                   >
-                    <div className="font-semibold text-xs">{preset.label}</div>
+                    <div className="font-semibold text-xs">{t(lang, preset.labelKey)}</div>
                     <div
                       className={`text-[11px] ${
                         active ? 'text-blue-100' : 'text-slate-500'
                       }`}
                     >
-                      {preset.value}% · {preset.hint}
+                      {preset.value}% · {t(lang, preset.hintKey)}
                     </div>
                   </button>
                 );
@@ -287,16 +284,16 @@ export const OptionsModal: React.FC = () => {
           <section className="space-y-2">
             <h3 className="font-semibold text-slate-900 flex items-center gap-1.5">
               <Contrast className="w-4 h-4 text-blue-600" />
-              <span>Readability &amp; Accessibility</span>
+              <span>{t(lang, 'readabilityTitle')}</span>
             </h3>
 
             <label className="flex items-center justify-between gap-3 p-2.5 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer">
               <div>
                 <div className="font-medium text-slate-900 text-xs">
-                  High Contrast Mode
+                  {t(lang, 'highContrastTitle')}
                 </div>
                 <div className="text-[11px] text-slate-500">
-                  Darker text, stronger outlines, and high-visibility focus rings
+                  {t(lang, 'highContrastDesc')}
                 </div>
               </div>
               <input
@@ -310,10 +307,10 @@ export const OptionsModal: React.FC = () => {
             <label className="flex items-center justify-between gap-3 p-2.5 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer">
               <div>
                 <div className="font-medium text-slate-900 text-xs">
-                  Bold Menu &amp; Button Letters
+                  {t(lang, 'boldUiTitle')}
                 </div>
                 <div className="text-[11px] text-slate-500">
-                  Makes all toolbar labels thicker and easier to read at a glance
+                  {t(lang, 'boldUiDesc')}
                 </div>
               </div>
               <input
@@ -327,10 +324,10 @@ export const OptionsModal: React.FC = () => {
             <label className="flex items-center justify-between gap-3 p-2.5 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer">
               <div>
                 <div className="font-medium text-slate-900 text-xs">
-                  Always Show Text Labels on Buttons
+                  {t(lang, 'alwaysLabelsTitle')}
                 </div>
                 <div className="text-[11px] text-slate-500">
-                  Shows words next to Undo, Redo, Open, and Fit icons so nothing is guesswork
+                  {t(lang, 'alwaysLabelsDesc')}
                 </div>
               </div>
               <input
@@ -348,13 +345,13 @@ export const OptionsModal: React.FC = () => {
           <section className="space-y-3">
             <h3 className="font-semibold text-slate-900 flex items-center gap-1.5">
               <Type className="w-4 h-4 text-blue-600" />
-              <span>Document Text &amp; Workspace Layout</span>
+              <span>{t(lang, 'docDefaultsTitle')}</span>
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="space-y-1">
                 <span className="text-xs font-medium text-slate-700">
-                  Default Text Box Size
+                  {t(lang, 'defaultTextSize')}
                 </span>
                 <select
                   value={textDefaults.fontSize}
@@ -365,7 +362,7 @@ export const OptionsModal: React.FC = () => {
                 >
                   {DEFAULT_FONT_SIZES.map((sz) => (
                     <option key={sz} value={sz}>
-                      {sz} pt {sz >= 16 ? '(Large & Easy to Read)' : ''}
+                      {sz} pt {sz >= 16 ? t(lang, 'largeEasyToRead') : ''}
                     </option>
                   ))}
                 </select>
@@ -373,7 +370,7 @@ export const OptionsModal: React.FC = () => {
 
               <label className="space-y-1">
                 <span className="text-xs font-medium text-slate-700">
-                  Measurement Unit
+                  {t(lang, 'measurementUnit')}
                 </span>
                 <div className="grid grid-cols-4 gap-1 h-9">
                   {UNITS.map((u) => (
@@ -404,7 +401,7 @@ export const OptionsModal: React.FC = () => {
                     : 'bg-white border-slate-300 text-slate-600'
                 }`}
               >
-                {showThumbnails ? '✓ Pages Sidebar Shown' : 'Pages Sidebar Hidden'}
+                {showThumbnails ? t(lang, 'pagesSidebarShown') : t(lang, 'pagesSidebarHidden')}
               </button>
               <button
                 type="button"
@@ -415,7 +412,7 @@ export const OptionsModal: React.FC = () => {
                     : 'bg-white border-slate-300 text-slate-600'
                 }`}
               >
-                {showInspector ? '✓ Properties Panel Shown' : 'Properties Panel Hidden'}
+                {showInspector ? t(lang, 'propertiesPanelShown') : t(lang, 'propertiesPanelHidden')}
               </button>
               <button
                 type="button"
@@ -426,7 +423,7 @@ export const OptionsModal: React.FC = () => {
                     : 'bg-white border-slate-300 text-slate-600'
                 }`}
               >
-                {showMargins ? '✓ Margin Guides Shown' : 'Margin Guides Hidden'}
+                {showMargins ? t(lang, 'marginGuidesShown') : t(lang, 'marginGuidesHidden')}
               </button>
             </div>
           </section>
@@ -438,7 +435,7 @@ export const OptionsModal: React.FC = () => {
             type="button"
             onClick={() => {
               resetAllSettings();
-              pushToast('All settings reset to factory defaults', 'info');
+              pushToast(t(lang, 'toastSettingsReset'), 'info');
             }}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-300 bg-rose-50 hover:bg-rose-100 text-xs font-semibold text-rose-700 cursor-pointer"
           >

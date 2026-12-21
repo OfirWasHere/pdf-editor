@@ -4,6 +4,7 @@ import { useEditorStore } from '../store/useEditorStore';
 import type { PageModel } from '../types/editor';
 import { renderSourcePageToCanvas } from '../pdf/pdfLoader';
 import { formatUnitValue } from '../utils/units';
+import { t } from '../utils/i18n';
 
 interface ThumbnailItemProps {
   page: PageModel;
@@ -23,6 +24,7 @@ const ThumbnailItem: React.FC<ThumbnailItemProps> = ({
   onDropOn,
 }) => {
   const unit = useEditorStore((s) => s.unit);
+  const lang = useEditorStore((s) => s.uiPrefs.language);
   const rotatePage = useEditorStore((s) => s.rotatePage);
   const duplicatePage = useEditorStore((s) => s.duplicatePage);
   const deletePage = useEditorStore((s) => s.deletePage);
@@ -164,7 +166,7 @@ const ThumbnailItem: React.FC<ThumbnailItemProps> = ({
           <button
             type="button"
             onClick={() => rotatePage(page.id, 90)}
-            title="Rotate 90°"
+            title={t(lang, 'rotate90Title')}
             className="p-1 text-white hover:text-blue-300 cursor-pointer"
           >
             <RotateCw className="w-3 h-3" />
@@ -172,7 +174,7 @@ const ThumbnailItem: React.FC<ThumbnailItemProps> = ({
           <button
             type="button"
             onClick={() => duplicatePage(page.id)}
-            title="Duplicate page"
+            title={t(lang, 'duplicatePageTitle')}
             className="p-1 text-white hover:text-blue-300 cursor-pointer"
           >
             <Copy className="w-3 h-3" />
@@ -181,7 +183,7 @@ const ThumbnailItem: React.FC<ThumbnailItemProps> = ({
             <button
               type="button"
               onClick={() => deletePage(page.id)}
-              title="Delete page"
+              title={t(lang, 'deletePageTitle')}
               className="p-1 text-white hover:text-rose-400 cursor-pointer"
             >
               <Trash2 className="w-3 h-3" />
@@ -214,6 +216,7 @@ export const PageThumbnails: React.FC<PageThumbnailsProps> = ({ onJumpToPage }) 
   const showThumbnails = useEditorStore((s) => s.showThumbnails);
   const addBlankPage = useEditorStore((s) => s.addBlankPage);
   const reorderPages = useEditorStore((s) => s.reorderPages);
+  const lang = useEditorStore((s) => s.uiPrefs.language);
 
   const dragIndexRef = useRef<number | null>(null);
 
@@ -223,12 +226,12 @@ export const PageThumbnails: React.FC<PageThumbnailsProps> = ({ onJumpToPage }) 
     <aside className="w-44 max-w-[22vw] bg-slate-50 border-r border-slate-200 flex flex-col shrink-0 z-10">
       <div className="px-3 py-2 border-b border-slate-200 flex items-center justify-between">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-          Pages ({pages.length})
+          {t(lang, 'pages')} ({pages.length})
         </span>
         <button
           type="button"
           onClick={() => addBlankPage(activePageId)}
-          title="Insert blank page"
+          title={t(lang, 'insertBlankPageTitle')}
           className="p-1 rounded hover:bg-slate-200 text-slate-600 hover:text-slate-900 cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
@@ -263,7 +266,7 @@ export const PageThumbnails: React.FC<PageThumbnailsProps> = ({ onJumpToPage }) 
           className="w-full py-1.5 px-2 rounded-md border border-dashed border-slate-300 hover:border-blue-400 hover:bg-blue-50/50 text-xs font-medium text-slate-600 hover:text-blue-700 flex items-center justify-center gap-1 transition-colors cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
-          <span>Add Page</span>
+          <span>{t(lang, 'addPage')}</span>
         </button>
       </div>
     </aside>

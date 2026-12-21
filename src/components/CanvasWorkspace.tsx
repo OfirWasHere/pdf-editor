@@ -10,6 +10,7 @@ import {
 } from '../utils/fileActions';
 import { applyInlineCommandToActiveSelection } from '../utils/richText';
 import { PT_TO_PX } from '../utils/units';
+import { t, tf } from '../utils/i18n';
 
 interface CanvasWorkspaceProps {
   scrollContainerRef: React.RefObject<HTMLDivElement | null>;
@@ -24,6 +25,7 @@ export const CanvasWorkspace: React.FC<CanvasWorkspaceProps> = ({
   const activePageId = useEditorStore((s) => s.activePageId);
   const zoom = useEditorStore((s) => s.zoom);
   const uiScale = useEditorStore((s) => s.uiPrefs.uiScale);
+  const lang = useEditorStore((s) => s.uiPrefs.language);
   const setZoom = useEditorStore((s) => s.setZoom);
   const undo = useEditorStore((s) => s.undo);
   const redo = useEditorStore((s) => s.redo);
@@ -227,7 +229,7 @@ export const CanvasWorkspace: React.FC<CanvasWorkspaceProps> = ({
       if (mod && e.key === 'Enter') {
         e.preventDefault();
         state.addBlankPage(state.activePageId);
-        state.pushToast('Added new blank page', 'info');
+        state.pushToast(t(state.uiPrefs.language, 'toastAddedBlankPage'), 'info');
         return;
       }
 
@@ -400,14 +402,17 @@ export const CanvasWorkspace: React.FC<CanvasWorkspaceProps> = ({
             targetPage.heightPt
           );
           addElement(targetPage.id, el);
-          pushToast(`Added image "${imageFile.name}"`, 'success');
+          pushToast(
+            tf(state.uiPrefs.language, 'toastAddedImage', { name: imageFile.name }),
+            'success'
+          );
         } catch {
-          pushToast('Could not read dropped image.', 'error');
+          pushToast(t(state.uiPrefs.language, 'toastDropImageError'), 'error');
         }
         return;
       }
 
-      pushToast('Drop a .pdf file to open/edit, or a PNG/JPG image to insert.', 'info');
+      pushToast(t(useEditorStore.getState().uiPrefs.language, 'toastDropHint'), 'info');
     },
     [activePageId, addElement, pushToast]
   );
@@ -452,10 +457,10 @@ export const CanvasWorkspace: React.FC<CanvasWorkspaceProps> = ({
                   <ImagePlus className="w-7 h-7" />
                 </div>
                 <h2 className="text-lg font-bold text-slate-900">
-                  Drop Image onto Active Page
+                  {t(lang, 'dropImageTitle')}
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Release to insert this PNG or JPEG image directly onto your page.
+                  {t(lang, 'dropImageDesc')}
                 </p>
               </>
             ) : (
@@ -464,14 +469,14 @@ export const CanvasWorkspace: React.FC<CanvasWorkspaceProps> = ({
                   <FileUp className="w-7 h-7" />
                 </div>
                 <h2 className="text-lg font-bold text-slate-900">
-                  Drop PDF to Open &amp; Edit
+                  {t(lang, 'dropPdfTitle')}
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Release to open this PDF instantly in your browser. Hold{' '}
+                  {t(lang, 'dropPdfDescPrefix')}{' '}
                   <kbd className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-300 font-mono text-[10px]">
                     Shift
                   </kbd>{' '}
-                  while dropping to append pages to the current document.
+                  {t(lang, 'dropPdfDescSuffix')}
                 </p>
               </>
             )}

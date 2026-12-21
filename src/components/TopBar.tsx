@@ -69,9 +69,9 @@ export const TopBar: React.FC = () => {
           type="text"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          aria-label="Document title"
+          aria-label={t(lang, 'untitledDocument')}
           className="bg-transparent hover:bg-slate-800 focus:bg-slate-800 text-sm font-medium text-slate-100 px-2 py-1 rounded-md outline-none focus:ring-1 focus:ring-blue-400 w-32 sm:w-44 lg:w-52 min-w-0 truncate transition-colors"
-          placeholder="Untitled Document"
+          placeholder={t(lang, 'untitledDocument')}
         />
 
         {isLoadingPdf && (
@@ -87,7 +87,7 @@ export const TopBar: React.FC = () => {
         <button
           type="button"
           onClick={() => newBlankDocument('a4')}
-          title="New Blank Document"
+          title={t(lang, 'newDocTitle')}
           className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800 rounded-md transition-colors cursor-pointer"
         >
           <FilePlus2 className="w-3.5 h-3.5 shrink-0" />
@@ -99,7 +99,7 @@ export const TopBar: React.FC = () => {
         <button
           type="button"
           onClick={() => openInputRef.current?.click()}
-          title="Open PDF (or drag & drop anywhere)"
+          title={t(lang, 'openPdfTitle')}
           className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800 rounded-md transition-colors cursor-pointer"
         >
           <FolderOpen className="w-3.5 h-3.5 text-amber-400 shrink-0" />
@@ -111,7 +111,7 @@ export const TopBar: React.FC = () => {
         <button
           type="button"
           onClick={() => mergeInputRef.current?.click()}
-          title="Append / Merge another PDF"
+          title={t(lang, 'mergePdfTitle')}
           className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800 rounded-md transition-colors cursor-pointer"
         >
           <Layers className="w-3.5 h-3.5 text-sky-400 shrink-0" />
@@ -126,7 +126,7 @@ export const TopBar: React.FC = () => {
           type="button"
           onClick={undo}
           disabled={!canUndo}
-          title="Undo (Ctrl+Z)"
+          title={t(lang, 'undoTitle')}
           className="inline-flex items-center gap-1 px-1.5 py-1.5 rounded-md text-xs font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-35 disabled:hover:bg-transparent transition-colors cursor-pointer disabled:cursor-default"
         >
           <Undo2 className="w-4 h-4 shrink-0" />
@@ -136,7 +136,7 @@ export const TopBar: React.FC = () => {
           type="button"
           onClick={redo}
           disabled={!canRedo}
-          title="Redo (Ctrl+Y)"
+          title={t(lang, 'redoTitle')}
           className="inline-flex items-center gap-1 px-1.5 py-1.5 rounded-md text-xs font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-35 disabled:hover:bg-transparent transition-colors cursor-pointer disabled:cursor-default"
         >
           <Redo2 className="w-4 h-4 shrink-0" />
@@ -148,7 +148,7 @@ export const TopBar: React.FC = () => {
         <button
           type="button"
           onClick={() => setFindBarOpen(!findBarOpen)}
-          title="Find & Replace (Ctrl+F)"
+          title={t(lang, 'findTitle')}
           className={`inline-flex items-center gap-1 px-1.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
             findBarOpen
               ? 'bg-blue-600 text-white'
@@ -163,7 +163,7 @@ export const TopBar: React.FC = () => {
           type="button"
           onClick={() => void printCurrentDocument()}
           disabled={isExporting}
-          title="Print PDF (Ctrl+P)"
+          title={t(lang, 'printTitle')}
           className="inline-flex items-center gap-1 px-1.5 py-1.5 rounded-md text-xs font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-35 transition-colors cursor-pointer"
         >
           <Printer className="w-3.5 h-3.5 shrink-0" />
@@ -176,7 +176,7 @@ export const TopBar: React.FC = () => {
         <button
           type="button"
           onClick={() => setShortcutsOpen(true)}
-          title="Keyboard Shortcuts Cheat Sheet (Ctrl+/ or ?)"
+          title={t(lang, 'shortcutsTitle')}
           className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-medium border border-slate-700 transition-colors cursor-pointer"
         >
           <Keyboard className="w-3.5 h-3.5 text-amber-300 shrink-0" />
@@ -188,7 +188,7 @@ export const TopBar: React.FC = () => {
         <button
           type="button"
           onClick={() => setOptionsOpen(true)}
-          title="Display & Accessibility Options (UI size, big letters, contrast)"
+          title={t(lang, 'optionsBtnTitle')}
           className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-medium border border-slate-700 transition-colors cursor-pointer"
         >
           <SlidersHorizontal className="w-3.5 h-3.5 text-sky-400 shrink-0" />

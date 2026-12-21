@@ -22,7 +22,7 @@ import {
   ptToPx,
   pxToPt,
 } from '../utils/units';
-import { t } from '../utils/i18n';
+import { t, tf } from '../utils/i18n';
 import { RichTextBox } from './RichTextBox';
 
 type ResizeHandle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
@@ -891,8 +891,9 @@ export const PageView: React.FC<PageViewProps> = ({
         style={{ width: widthPx }}
       >
         <span className={isActivePage ? 'font-semibold text-blue-700' : ''}>
-          Page {pageNumber}
-          {page.source ? ' • PDF' : ' • Document'}
+          {page.source
+            ? tf(lang, 'pageHeaderPdf', { n: pageNumber })
+            : tf(lang, 'pageHeaderDoc', { n: pageNumber })}
         </span>
         <span>
           {formatUnitValue(page.widthPt, unit)} × {formatUnitValue(page.heightPt, unit)}
@@ -1052,7 +1053,7 @@ export const PageView: React.FC<PageViewProps> = ({
                         );
                         replacePdfTextBlock(page.id, block, sampled);
                       }}
-                      title={`Click to edit: "${block.text}"`}
+                      title={tf(lang, 'clickToEditBlock', { text: block.text })}
                       className={`pointer-events-auto absolute transition-colors cursor-text rounded-[2px] ${
                         activeTool === 'edit-pdf-text'
                           ? 'border border-dashed border-blue-500/75 bg-blue-500/5 hover:bg-blue-500/20 hover:border-blue-600'
@@ -1116,7 +1117,7 @@ export const PageView: React.FC<PageViewProps> = ({
                   >
                     <div
                       onPointerDown={(e) => startElementDrag(e, el, true)}
-                      title="Drag anywhere to move this text box"
+                      title={t(lang, 'moveBoxTitle')}
                       className="px-2 py-1 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-semibold flex items-center gap-1 cursor-grab active:cursor-grabbing shadow-md whitespace-nowrap"
                     >
                       <Move className="w-3 h-3" />
@@ -1150,7 +1151,7 @@ export const PageView: React.FC<PageViewProps> = ({
                           );
                         }
                       }}
-                      title="Widen text box (+80 pt)"
+                      title={t(lang, 'widerBoxTitle')}
                       className="px-1.5 py-1 rounded-md bg-white hover:bg-blue-50 text-blue-700 border border-blue-300 text-[11px] font-semibold flex items-center gap-1 shadow-sm cursor-pointer whitespace-nowrap"
                     >
                       <ArrowLeftRight className="w-3 h-3" />
@@ -1163,7 +1164,7 @@ export const PageView: React.FC<PageViewProps> = ({
                 {el.type === 'text' && isSelected && (
                   <div
                     onPointerDown={(e) => startElementDrag(e, el, true)}
-                    title="Drag border to move"
+                    title={t(lang, 'dragBorderTitle')}
                     className="absolute -top-1.5 left-2 right-2 h-2.5 cursor-grab active:cursor-grabbing z-20"
                   />
                 )}
@@ -1301,14 +1302,14 @@ export const PageView: React.FC<PageViewProps> = ({
                   <>
                     <div
                       onPointerDown={(e) => startElementResize(e, el, 'w')}
-                      title="Drag left edge to resize box width"
+                      title={t(lang, 'resizeLeftEdgeTitle')}
                       className="absolute top-0 bottom-0 -left-2 w-4 cursor-ew-resize z-30 flex items-center justify-center group/edge"
                     >
                       <div className="w-1.5 h-5 max-h-[85%] rounded-full bg-white border-2 border-blue-600 shadow-xs group-hover/edge:bg-blue-600 group-hover/edge:scale-110 transition-transform" />
                     </div>
                     <div
                       onPointerDown={(e) => startElementResize(e, el, 'e')}
-                      title="Drag right edge to resize box width"
+                      title={t(lang, 'resizeRightEdgeTitle')}
                       className="absolute top-0 bottom-0 -right-2 w-4 cursor-ew-resize z-30 flex items-center justify-center group/edge"
                     >
                       <div className="w-1.5 h-5 max-h-[85%] rounded-full bg-white border-2 border-blue-600 shadow-xs group-hover/edge:bg-blue-600 group-hover/edge:scale-110 transition-transform" />
@@ -1326,7 +1327,7 @@ export const PageView: React.FC<PageViewProps> = ({
                     {el.type !== 'table' && (
                       <div
                         onPointerDown={(e) => startElementRotate(e, el)}
-                        title={`Drag to rotate (${el.rotation ?? 0}°)`}
+                        title={tf(lang, 'rotateHandleTitle', { deg: el.rotation ?? 0 })}
                         className="absolute -bottom-7 left-1/2 -translate-x-1/2 w-5 h-5 rounded-full bg-white hover:bg-blue-600 text-blue-600 hover:text-white border-2 border-blue-600 shadow-sm flex items-center justify-center cursor-grab active:cursor-grabbing z-30"
                       >
                         <RotateCw className="w-2.5 h-2.5" />
@@ -1373,7 +1374,7 @@ export const PageView: React.FC<PageViewProps> = ({
         {/* Direct Canvas Page-Width Resize Handle */}
         <div
           onPointerDown={startPageWidthResize}
-          title="Drag horizontally to make this page wider or narrower"
+          title={t(lang, 'dragWidthTitle')}
           className={`ml-1.5 py-3 px-1 rounded-full flex flex-col items-center justify-center gap-1 text-[10px] font-medium cursor-ew-resize select-none transition-all ${
             isResizingWidth
               ? 'bg-blue-600 text-white shadow-md scale-105'
@@ -1392,7 +1393,7 @@ export const PageView: React.FC<PageViewProps> = ({
       {/* Direct Canvas Page-Length Resize Handle */}
       <div
         onPointerDown={startPageLengthResize}
-        title="Drag vertically to make this page longer or shorter"
+        title={t(lang, 'dragLengthTitle')}
         className={`mt-1.5 px-3 py-1 rounded-full flex items-center gap-1.5 text-[11px] font-medium cursor-ns-resize select-none transition-all ${
           isResizingLength
             ? 'bg-blue-600 text-white shadow-md scale-105'
@@ -1402,7 +1403,7 @@ export const PageView: React.FC<PageViewProps> = ({
         <GripHorizontal className="w-3.5 h-3.5" />
         <span>
           {isResizingLength
-            ? `Length: ${formatUnitValue(page.heightPt, unit)}`
+            ? tf(lang, 'lengthValue', { v: formatUnitValue(page.heightPt, unit) })
             : t(lang, 'dragToChangeLength')}
         </span>
       </div>

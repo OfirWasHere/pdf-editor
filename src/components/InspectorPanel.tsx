@@ -10,6 +10,7 @@ import {
 import { useEditorStore } from '../store/useEditorStore';
 import { formatUnitValue, ptToUnit, unitToPt } from '../utils/units';
 import { FONT_OPTIONS, ensureFontKeyLoaded } from '../utils/fonts';
+import { elementTypeLabel, t, tf } from '../utils/i18n';
 import type { FontFamilyKey, Unit } from '../types/editor';
 
 export const InspectorPanel: React.FC = () => {
@@ -19,6 +20,7 @@ export const InspectorPanel: React.FC = () => {
   const selectedElementId = useEditorStore((s) => s.selectedElementId);
   const unit = useEditorStore((s) => s.unit);
   const setUnit = useEditorStore((s) => s.setUnit);
+  const lang = useEditorStore((s) => s.uiPrefs.language);
 
   const updateElement = useEditorStore((s) => s.updateElement);
   const resizeTableGrid = useEditorStore((s) => s.resizeTableGrid);
@@ -57,7 +59,9 @@ export const InspectorPanel: React.FC = () => {
     <aside className="w-64 max-w-[26vw] bg-white border-l border-slate-200 flex flex-col shrink-0 z-10 overflow-y-auto">
       <div className="px-3.5 py-2.5 border-b border-slate-200 flex items-center justify-between">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-          {selectedEl ? `${selectedEl.type} Properties` : 'Page Setup'}
+          {selectedEl
+            ? tf(lang, 'elementProperties', { type: elementTypeLabel(lang, selectedEl.type) })
+            : t(lang, 'pageSetup')}
         </span>
         <select
           value={unit}
@@ -76,7 +80,7 @@ export const InspectorPanel: React.FC = () => {
         <div className="p-3.5 space-y-4 text-xs">
           {/* Page Selector */}
           <section className="space-y-1.5">
-            <h3 className="font-semibold text-slate-800">Select Page</h3>
+            <h3 className="font-semibold text-slate-800">{t(lang, 'selectPage')}</h3>
             <select
               value={isAll ? '__all__' : activePage.id}
               onChange={(e) => {
@@ -87,27 +91,29 @@ export const InspectorPanel: React.FC = () => {
                   setActivePageId(e.target.value);
                 }
               }}
-              aria-label="Select page to edit or reset"
+              aria-label={t(lang, 'selectPage')}
               className="w-full h-8 px-2 border border-slate-200 rounded-md bg-white text-slate-800"
             >
               {pages.map((p, idx) => (
                 <option key={p.id} value={p.id}>
-                  Page {idx + 1} ({formatUnitValue(p.widthPt, unit)} ×{' '}
+                  {tf(lang, 'pageOption', { n: idx + 1 })} ({formatUnitValue(p.widthPt, unit)} ×{' '}
                   {formatUnitValue(p.heightPt, unit)})
                 </option>
               ))}
               {pages.length > 1 && (
-                <option value="__all__">All Pages ({pages.length} pages)</option>
+                <option value="__all__">{tf(lang, 'allPagesOption', { n: pages.length })}</option>
               )}
             </select>
           </section>
 
           {/* Page Dimensions */}
           <section className="space-y-2">
-            <h3 className="font-semibold text-slate-800">Page Dimensions</h3>
+            <h3 className="font-semibold text-slate-800">{t(lang, 'pageDimensions')}</h3>
             <div className="grid grid-cols-2 gap-2">
               <label className="space-y-1">
-                <span className="text-[11px] text-slate-500">Width ({unit})</span>
+                <span className="text-[11px] text-slate-500">
+                  {t(lang, 'width')} ({unit})
+                </span>
                 <input
                   type="number"
                   step={unit === 'in' ? 0.25 : unit === 'px' ? 10 : 5}
@@ -128,7 +134,7 @@ export const InspectorPanel: React.FC = () => {
               </label>
               <label className="space-y-1">
                 <span className="text-[11px] font-medium text-blue-700">
-                  Length ({unit})
+                  {t(lang, 'length')} ({unit})
                 </span>
                 <input
                   type="number"
@@ -164,7 +170,7 @@ export const InspectorPanel: React.FC = () => {
                 }
                 className="py-1.5 px-1.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium cursor-pointer whitespace-nowrap"
               >
-                +{nudgeAmt} Wider
+                {tf(lang, 'widerBtn', { n: nudgeAmt })}
               </button>
               <button
                 type="button"
@@ -178,7 +184,7 @@ export const InspectorPanel: React.FC = () => {
                 }
                 className="py-1.5 px-1.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium cursor-pointer whitespace-nowrap"
               >
-                −{nudgeAmt} Narrower
+                {tf(lang, 'narrowerBtn', { n: nudgeAmt })}
               </button>
               <button
                 type="button"
@@ -192,7 +198,7 @@ export const InspectorPanel: React.FC = () => {
                 }
                 className="py-1.5 px-1.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium cursor-pointer whitespace-nowrap"
               >
-                +{nudgeAmt} Longer
+                {tf(lang, 'longerBtn', { n: nudgeAmt })}
               </button>
               <button
                 type="button"
@@ -206,7 +212,7 @@ export const InspectorPanel: React.FC = () => {
                 }
                 className="py-1.5 px-1.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium cursor-pointer whitespace-nowrap"
               >
-                −{nudgeAmt} Shorter
+                {tf(lang, 'shorterBtn', { n: nudgeAmt })}
               </button>
             </div>
 
@@ -217,7 +223,7 @@ export const InspectorPanel: React.FC = () => {
                 className="w-full py-1.5 px-2 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-700 font-medium flex items-center justify-center gap-1.5 cursor-pointer leading-snug"
               >
                 <ArrowUpDown className="w-3.5 h-3.5 shrink-0" />
-                <span>Fit Length to Content</span>
+                <span>{t(lang, 'fitLengthToContent')}</span>
               </button>
             )}
 
@@ -227,8 +233,11 @@ export const InspectorPanel: React.FC = () => {
                 resetPageSize(activePage.id, isAll);
                 pushToast(
                   isAll
-                    ? `Returned all ${pages.length} pages to original size`
-                    : `Returned page to original size (${formatUnitValue(origW, unit)} × ${formatUnitValue(origH, unit)})`,
+                    ? tf(lang, 'toastReturnedAllOriginal', { n: pages.length })
+                    : tf(lang, 'toastReturnedOneOriginal', {
+                        w: formatUnitValue(origW, unit),
+                        h: formatUnitValue(origH, unit),
+                      }),
                   'success'
                 );
               }}
@@ -237,7 +246,7 @@ export const InspectorPanel: React.FC = () => {
               <span className="inline-flex items-center gap-1.5">
                 <RotateCcw className="w-3.5 h-3.5 shrink-0" />
                 <span>
-                  {isAll ? 'Return All to Original' : 'Return to Original'}
+                  {isAll ? t(lang, 'returnAllToOriginal') : t(lang, 'returnToOriginal')}
                 </span>
               </span>
               {!isAll && (
@@ -252,7 +261,7 @@ export const InspectorPanel: React.FC = () => {
 
           {/* Background */}
           <section className="space-y-2">
-            <h3 className="font-semibold text-slate-800">Page Background</h3>
+            <h3 className="font-semibold text-slate-800">{t(lang, 'pageBackground')}</h3>
             <div className="flex items-center gap-2">
               <input
                 type="color"
@@ -279,11 +288,21 @@ export const InspectorPanel: React.FC = () => {
 
           {/* Margins */}
           <section className="space-y-2">
-            <h3 className="font-semibold text-slate-800">Margins ({unit})</h3>
+            <h3 className="font-semibold text-slate-800">
+              {t(lang, 'margins')} ({unit})
+            </h3>
             <div className="grid grid-cols-2 gap-2">
               {(['top', 'bottom', 'left', 'right'] as const).map((side) => (
                 <label key={side} className="space-y-0.5">
-                  <span className="text-[11px] text-slate-500 capitalize">{side}</span>
+                  <span className="text-[11px] text-slate-500">
+                    {side === 'top'
+                      ? t(lang, 'marginTop')
+                      : side === 'bottom'
+                      ? t(lang, 'marginBottom')
+                      : side === 'left'
+                      ? t(lang, 'marginLeft')
+                      : t(lang, 'marginRight')}
+                  </span>
                   <input
                     type="number"
                     min={0}
@@ -307,14 +326,16 @@ export const InspectorPanel: React.FC = () => {
         <div className="p-3.5 space-y-4 text-xs">
           {/* Position & Size */}
           <section className="space-y-2">
-            <h3 className="font-semibold text-slate-800">Position &amp; Size ({unit})</h3>
+            <h3 className="font-semibold text-slate-800">
+              {t(lang, 'positionAndSize')} ({unit})
+            </h3>
             <div className="grid grid-cols-2 gap-2">
               {(
                 [
                   ['x', 'X'],
                   ['y', 'Y'],
-                  ['width', 'Width'],
-                  ['height', 'Height'],
+                  ['width', t(lang, 'width')],
+                  ['height', t(lang, 'height')],
                 ] as const
               ).map(([field, label]) => (
                 <label key={field} className="space-y-0.5">
@@ -345,7 +366,7 @@ export const InspectorPanel: React.FC = () => {
           <section className="space-y-2">
             <div className="space-y-1">
               <div className="flex items-center justify-between">
-                <span className="font-semibold text-slate-800">Opacity</span>
+                <span className="font-semibold text-slate-800">{t(lang, 'opacity')}</span>
                 <span className="text-slate-500">{Math.round(selectedEl.opacity * 100)}%</span>
               </div>
               <input
@@ -367,7 +388,7 @@ export const InspectorPanel: React.FC = () => {
 
             {selectedEl.type !== 'table' && (
               <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold text-slate-800">Rotation (°)</span>
+                <span className="font-semibold text-slate-800">{t(lang, 'rotationDeg')}</span>
                 <input
                   type="number"
                   min={-180}
@@ -394,7 +415,7 @@ export const InspectorPanel: React.FC = () => {
               data-format-control="true"
               className="space-y-2 pt-2 border-t border-slate-100"
             >
-              <h3 className="font-semibold text-slate-800">Text Style</h3>
+              <h3 className="font-semibold text-slate-800">{t(lang, 'textStyle')}</h3>
               <select
                 value={
                   selectedEl.originalFontName
@@ -422,7 +443,7 @@ export const InspectorPanel: React.FC = () => {
               >
                 {selectedEl.originalFontName && (
                   <option value="__original__">
-                    Original ({selectedEl.originalFontName})
+                    {tf(lang, 'fontOriginal', { name: selectedEl.originalFontName })}
                   </option>
                 )}
                 {FONT_OPTIONS.map((f) => (
@@ -434,7 +455,7 @@ export const InspectorPanel: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-2">
                 <label className="space-y-0.5">
-                  <span className="text-[11px] text-slate-500">Size (pt)</span>
+                  <span className="text-[11px] text-slate-500">{t(lang, 'sizePt')}</span>
                   <input
                     type="number"
                     min={6}
@@ -452,7 +473,7 @@ export const InspectorPanel: React.FC = () => {
                   />
                 </label>
                 <label className="space-y-0.5">
-                  <span className="text-[11px] text-slate-500">Line Height</span>
+                  <span className="text-[11px] text-slate-500">{t(lang, 'lineHeight')}</span>
                   <input
                     type="number"
                     step={0.1}
@@ -474,7 +495,7 @@ export const InspectorPanel: React.FC = () => {
 
               <div className="flex items-center justify-between pt-1">
                 <label className="flex items-center gap-1.5 cursor-pointer">
-                  <span className="text-slate-600">Text</span>
+                  <span className="text-slate-600">{t(lang, 'textColorLabel')}</span>
                   <input
                     type="color"
                     value={selectedEl.color}
@@ -491,7 +512,7 @@ export const InspectorPanel: React.FC = () => {
                 </label>
 
                 <label className="flex items-center gap-1.5 cursor-pointer">
-                  <span className="text-slate-600">Box Fill</span>
+                  <span className="text-slate-600">{t(lang, 'boxFillLabel')}</span>
                   <input
                     type="color"
                     value={
@@ -522,7 +543,7 @@ export const InspectorPanel: React.FC = () => {
                       }
                       className="text-[10px] text-slate-500 underline cursor-pointer"
                     >
-                      Clear
+                      {t(lang, 'clear')}
                     </button>
                   )}
                 </label>
@@ -532,10 +553,10 @@ export const InspectorPanel: React.FC = () => {
 
           {selectedEl.type === 'shape' && (
             <section className="space-y-2 pt-2 border-t border-slate-100">
-              <h3 className="font-semibold text-slate-800">Appearance</h3>
+              <h3 className="font-semibold text-slate-800">{t(lang, 'appearance')}</h3>
               <div className="flex items-center justify-between">
                 <label className="flex items-center gap-1.5 cursor-pointer">
-                  <span className="text-slate-600">Fill</span>
+                  <span className="text-slate-600">{t(lang, 'fill')}</span>
                   <input
                     type="color"
                     value={
@@ -555,7 +576,7 @@ export const InspectorPanel: React.FC = () => {
                   />
                 </label>
                 <label className="flex items-center gap-1.5 cursor-pointer">
-                  <span className="text-slate-600">Stroke</span>
+                  <span className="text-slate-600">{t(lang, 'stroke')}</span>
                   <input
                     type="color"
                     value={
@@ -576,7 +597,7 @@ export const InspectorPanel: React.FC = () => {
                 </label>
               </div>
               <label className="block space-y-0.5">
-                <span className="text-[11px] text-slate-500">Stroke Width (pt)</span>
+                <span className="text-[11px] text-slate-500">{t(lang, 'strokeWidthPt')}</span>
                 <input
                   type="number"
                   min={0}
@@ -598,10 +619,10 @@ export const InspectorPanel: React.FC = () => {
 
           {selectedEl.type === 'drawing' && (
             <section className="space-y-2 pt-2 border-t border-slate-100">
-              <h3 className="font-semibold text-slate-800">Stroke</h3>
+              <h3 className="font-semibold text-slate-800">{t(lang, 'stroke')}</h3>
               <div className="flex items-center justify-between">
                 <label className="flex items-center gap-1.5 cursor-pointer">
-                  <span className="text-slate-600">Color</span>
+                  <span className="text-slate-600">{t(lang, 'color')}</span>
                   <input
                     type="color"
                     value={selectedEl.strokeColor}
@@ -617,7 +638,7 @@ export const InspectorPanel: React.FC = () => {
                   />
                 </label>
                 <label className="flex items-center gap-1.5">
-                  <span className="text-slate-600">Width</span>
+                  <span className="text-slate-600">{t(lang, 'width')}</span>
                   <input
                     type="number"
                     min={1}
@@ -640,10 +661,10 @@ export const InspectorPanel: React.FC = () => {
 
           {selectedEl.type === 'table' && (
             <section className="space-y-2.5 pt-2 border-t border-slate-100">
-              <h3 className="font-semibold text-slate-800">Table Layout</h3>
+              <h3 className="font-semibold text-slate-800">{t(lang, 'tableLayout')}</h3>
               <div className="grid grid-cols-2 gap-2">
                 <label className="space-y-0.5">
-                  <span className="text-[11px] text-slate-500">Rows</span>
+                  <span className="text-[11px] text-slate-500">{t(lang, 'rows')}</span>
                   <input
                     type="number"
                     min={1}
@@ -661,7 +682,7 @@ export const InspectorPanel: React.FC = () => {
                   />
                 </label>
                 <label className="space-y-0.5">
-                  <span className="text-[11px] text-slate-500">Columns</span>
+                  <span className="text-[11px] text-slate-500">{t(lang, 'columns')}</span>
                   <input
                     type="number"
                     min={1}
@@ -680,7 +701,7 @@ export const InspectorPanel: React.FC = () => {
                 </label>
               </div>
               <label className="flex items-center justify-between cursor-pointer">
-                <span className="text-slate-600">Header Row</span>
+                <span className="text-slate-600">{t(lang, 'headerRow')}</span>
                 <input
                   type="checkbox"
                   checked={selectedEl.headerRow}
@@ -697,7 +718,7 @@ export const InspectorPanel: React.FC = () => {
               </label>
               <div className="flex items-center justify-between">
                 <label className="flex items-center gap-1.5 cursor-pointer">
-                  <span className="text-slate-600">Header</span>
+                  <span className="text-slate-600">{t(lang, 'header')}</span>
                   <input
                     type="color"
                     value={selectedEl.headerBgColor}
@@ -713,7 +734,7 @@ export const InspectorPanel: React.FC = () => {
                   />
                 </label>
                 <label className="flex items-center gap-1.5 cursor-pointer">
-                  <span className="text-slate-600">Border</span>
+                  <span className="text-slate-600">{t(lang, 'border')}</span>
                   <input
                     type="color"
                     value={selectedEl.borderColor}
@@ -734,7 +755,7 @@ export const InspectorPanel: React.FC = () => {
 
           {/* Layering & Actions */}
           <section className="space-y-2 pt-2 border-t border-slate-100">
-            <h3 className="font-semibold text-slate-800">Layer &amp; Actions</h3>
+            <h3 className="font-semibold text-slate-800">{t(lang, 'layerAndActions')}</h3>
             <div className="grid grid-cols-2 gap-1.5">
               <button
                 type="button"
@@ -742,7 +763,7 @@ export const InspectorPanel: React.FC = () => {
                 className="py-1.5 px-2 rounded-md border border-slate-200 hover:bg-slate-50 flex items-center justify-center gap-1 cursor-pointer"
               >
                 <ArrowUp className="w-3.5 h-3.5" />
-                <span>Forward</span>
+                <span>{t(lang, 'forward')}</span>
               </button>
               <button
                 type="button"
@@ -750,7 +771,7 @@ export const InspectorPanel: React.FC = () => {
                 className="py-1.5 px-2 rounded-md border border-slate-200 hover:bg-slate-50 flex items-center justify-center gap-1 cursor-pointer"
               >
                 <ArrowDown className="w-3.5 h-3.5" />
-                <span>Backward</span>
+                <span>{t(lang, 'backward')}</span>
               </button>
               <button
                 type="button"
@@ -758,7 +779,7 @@ export const InspectorPanel: React.FC = () => {
                 className="py-1.5 px-2 rounded-md border border-slate-200 hover:bg-slate-50 flex items-center justify-center gap-1 cursor-pointer"
               >
                 <Copy className="w-3.5 h-3.5" />
-                <span>Duplicate</span>
+                <span>{t(lang, 'duplicate')}</span>
               </button>
               <button
                 type="button"
@@ -766,7 +787,7 @@ export const InspectorPanel: React.FC = () => {
                 className="py-1.5 px-2 rounded-md border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 flex items-center justify-center gap-1 cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                <span>Delete</span>
+                <span>{t(lang, 'delete')}</span>
               </button>
             </div>
           </section>

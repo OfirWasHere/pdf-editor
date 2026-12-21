@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp, Replace, Search, X } from 'lucide-react';
 import { useEditorStore } from '../store/useEditorStore';
 import { extractPageTextBlocks } from '../pdf/pdfLoader';
 import type { DetectedTextBlock } from '../types/editor';
+import { t, tf } from '../utils/i18n';
 
 interface SearchMatch {
   pageId: string;
@@ -29,6 +30,7 @@ export const FindReplaceBar: React.FC<FindReplaceBarProps> = ({ onJumpToPage }) 
   const updateElement = useEditorStore((s) => s.updateElement);
   const replacePdfTextBlock = useEditorStore((s) => s.replacePdfTextBlock);
   const pushToast = useEditorStore((s) => s.pushToast);
+  const lang = useEditorStore((s) => s.uiPrefs.language);
 
   const [replaceText, setReplaceText] = useState('');
   const [matches, setMatches] = useState<SearchMatch[]>([]);
@@ -155,7 +157,7 @@ export const FindReplaceBar: React.FC<FindReplaceBarProps> = ({ onJumpToPage }) 
     const m = matches[activeIdx];
     if (!m) return;
     replaceSingle(m);
-    pushToast('Replaced match', 'success');
+    pushToast(t(lang, 'toastReplacedMatch'), 'success');
   };
 
   const handleReplaceAll = () => {
@@ -164,7 +166,7 @@ export const FindReplaceBar: React.FC<FindReplaceBarProps> = ({ onJumpToPage }) 
     for (const m of matches) {
       replaceSingle(m);
     }
-    pushToast(`Replaced ${count} match${count === 1 ? '' : 'es'}`, 'success');
+    pushToast(tf(lang, 'toastReplacedCount', { n: count }), 'success');
   };
 
   return (
@@ -181,7 +183,7 @@ export const FindReplaceBar: React.FC<FindReplaceBarProps> = ({ onJumpToPage }) 
             if (e.key === 'Enter') focusMatch(e.shiftKey ? activeIdx - 1 : activeIdx + 1);
             if (e.key === 'Escape') setOpen(false);
           }}
-          placeholder="Find in PDF…"
+          placeholder={t(lang, 'findPlaceholder')}
           className="flex-1 h-7 px-2 border border-slate-200 rounded-md text-slate-900 outline-none focus:border-blue-500"
         />
         <span className="text-[11px] text-slate-500 w-12 text-center shrink-0">
@@ -192,7 +194,7 @@ export const FindReplaceBar: React.FC<FindReplaceBarProps> = ({ onJumpToPage }) 
           onClick={() => focusMatch(activeIdx - 1)}
           disabled={matches.length === 0}
           className="p-1 rounded hover:bg-slate-100 disabled:opacity-35 cursor-pointer"
-          title="Previous match"
+          title={t(lang, 'previousMatchTitle')}
         >
           <ChevronUp className="w-3.5 h-3.5" />
         </button>
@@ -201,7 +203,7 @@ export const FindReplaceBar: React.FC<FindReplaceBarProps> = ({ onJumpToPage }) 
           onClick={() => focusMatch(activeIdx + 1)}
           disabled={matches.length === 0}
           className="p-1 rounded hover:bg-slate-100 disabled:opacity-35 cursor-pointer"
-          title="Next match"
+          title={t(lang, 'nextMatchTitle')}
         >
           <ChevronDown className="w-3.5 h-3.5" />
         </button>
@@ -209,7 +211,7 @@ export const FindReplaceBar: React.FC<FindReplaceBarProps> = ({ onJumpToPage }) 
           type="button"
           onClick={() => setOpen(false)}
           className="p-1 rounded hover:bg-slate-100 text-slate-500 cursor-pointer"
-          title="Close Find"
+          title={t(lang, 'closeFindTitle')}
         >
           <X className="w-3.5 h-3.5" />
         </button>
@@ -222,7 +224,7 @@ export const FindReplaceBar: React.FC<FindReplaceBarProps> = ({ onJumpToPage }) 
           dir="auto"
           value={replaceText}
           onChange={(e) => setReplaceText(e.target.value)}
-          placeholder="Replace with…"
+          placeholder={t(lang, 'replacePlaceholder')}
           className="flex-1 h-7 px-2 border border-slate-200 rounded-md text-slate-900 outline-none focus:border-blue-500"
         />
         <button
@@ -231,7 +233,7 @@ export const FindReplaceBar: React.FC<FindReplaceBarProps> = ({ onJumpToPage }) 
           disabled={matches.length === 0}
           className="px-2 py-1 rounded bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white font-medium cursor-pointer"
         >
-          Replace
+          {t(lang, 'replaceBtn')}
         </button>
         <button
           type="button"
@@ -239,7 +241,7 @@ export const FindReplaceBar: React.FC<FindReplaceBarProps> = ({ onJumpToPage }) 
           disabled={matches.length === 0}
           className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-slate-700 font-medium cursor-pointer"
         >
-          All
+          {t(lang, 'all')}
         </button>
       </div>
     </div>

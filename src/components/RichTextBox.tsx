@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import type { DocumentSnapshot, TextElement } from '../types/editor';
 import { useEditorStore } from '../store/useEditorStore';
 import { PT_TO_PX, cssFontFamily, ptToPx, pxToPt } from '../utils/units';
+import { t } from '../utils/i18n';
 import {
   captureActiveSelection,
   extractPlainTextFromEditable,
@@ -28,6 +29,7 @@ export const RichTextBox: React.FC<RichTextBoxProps> = ({
   onEndEditing,
 }) => {
   const editRef = useRef<HTMLDivElement>(null);
+  const lang = useEditorStore((s) => s.uiPrefs.language);
   const initialSnapshotRef = useRef<DocumentSnapshot | null>(null);
   const initialContentRef = useRef<{ text: string; richHtml: string }>({
     text: '',
@@ -165,7 +167,7 @@ export const RichTextBox: React.FC<RichTextBoxProps> = ({
           }}
         />
       ) : (
-        <span className="text-slate-400 italic">Click to type</span>
+        <span className="text-slate-400 italic">{t(lang, 'clickToType')}</span>
       )}
     </div>
   );
