@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { GripHorizontal, GripVertical, Move } from 'lucide-react';
+import { ArrowLeftRight, GripHorizontal, GripVertical, Move } from 'lucide-react';
 import { useEditorStore } from '../store/useEditorStore';
 import type {
   DetectedTextBlock,
@@ -25,19 +25,17 @@ import {
 
 type ResizeHandle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
 
-const RESIZE_HANDLES: Array<{
+const CORNER_HANDLES: Array<{
   dir: ResizeHandle;
   style: React.CSSProperties;
   cursor: string;
 }> = [
-  { dir: 'nw', style: { top: -4, left: -4 }, cursor: 'nwse-resize' },
-  { dir: 'n', style: { top: -4, left: '50%', transform: 'translateX(-50%)' }, cursor: 'ns-resize' },
-  { dir: 'ne', style: { top: -4, right: -4 }, cursor: 'nesw-resize' },
-  { dir: 'e', style: { top: '50%', right: -4, transform: 'translateY(-50%)' }, cursor: 'ew-resize' },
-  { dir: 'se', style: { bottom: -4, right: -4 }, cursor: 'nwse-resize' },
-  { dir: 's', style: { bottom: -4, left: '50%', transform: 'translateX(-50%)' }, cursor: 'ns-resize' },
-  { dir: 'sw', style: { bottom: -4, left: -4 }, cursor: 'nesw-resize' },
-  { dir: 'w', style: { top: '50%', left: -4, transform: 'translateY(-50%)' }, cursor: 'ew-resize' },
+  { dir: 'nw', style: { top: -6, left: -6 }, cursor: 'nwse-resize' },
+  { dir: 'n', style: { top: -6, left: '50%', transform: 'translateX(-50%)' }, cursor: 'ns-resize' },
+  { dir: 'ne', style: { top: -6, right: -6 }, cursor: 'nesw-resize' },
+  { dir: 'se', style: { bottom: -6, right: -6 }, cursor: 'nwse-resize' },
+  { dir: 's', style: { bottom: -6, left: '50%', transform: 'translateX(-50%)' }, cursor: 'ns-resize' },
+  { dir: 'sw', style: { bottom: -6, left: -6 }, cursor: 'nesw-resize' },
 ];
 
 function rgbToHex(r: number, g: number, b: number): string {
@@ -563,6 +561,9 @@ export const PageView: React.FC<PageViewProps> = ({
     forceDrag = false
   ) => {
     if (e.button !== 0 || (!forceDrag && editingElementId === el.id)) return;
+    if (forceDrag) {
+      e.preventDefault();
+    }
     e.stopPropagation();
     selectElement(page.id, el.id);
 
@@ -592,6 +593,7 @@ export const PageView: React.FC<PageViewProps> = ({
           {
             x: clamp(origX + dxPt, -el.width + 16, page.widthPt - 16),
             y: clamp(origY + dyPt, -el.height + 16, page.heightPt - 16),
+            ...(el.type === 'text' ? { styleModified: true } : {}),
           },
           false
         );
@@ -613,12 +615,13 @@ export const PageView: React.FC<PageViewProps> = ({
     window.addEventListener('pointerup', onUp);
   };
 
-  // Resize an existing element via its 8 handles
+  // Resize an existing element via its corner handles or full-edge side bars
   const startElementResize = (
     e: React.PointerEvent,
     el: PageElement,
     dir: ResizeHandle
   ) => {
+    e.preventDefault();
     e.stopPropagation();
     const startClientX = e.clientX;
     const startClientY = e.clientY;
@@ -634,15 +637,15 @@ export const PageView: React.FC<PageViewProps> = ({
       const dy = pxToPt(ev.clientY - startClientY, zoom);
       let { x, y, width, height } = orig;
 
-      if (dir.includes('e')) width = Math.max(18, orig.width + dx);
-      if (dir.includes('s')) height = Math.max(14, orig.height + dy);
+      if (dir.includes('e')) width = Math.max(24, orig.width + dx);
+      if (dir.includes('s')) height = Math.max(16, orig.height + dy);
       if (dir.includes('w')) {
-        const nextW = Math.max(18, orig.width - dx);
+        const nextW = Math.max(24, orig.width - dx);
         x = orig.x + (orig.width - nextW);
         width = nextW;
       }
       if (dir.includes('n')) {
-        const nextH = Math.max(14, orig.height - dy);
+        const nextH = Math.max(16, orig.height - dy);
         y = orig.y + (orig.height - nextH);
         height = nextH;
       }
@@ -651,7 +654,18 @@ export const PageView: React.FC<PageViewProps> = ({
         height = width / el.aspectRatio;
       }
 
-      updateElement(page.id, el.id, { x, y, width, height }, false);
+      updateElement(
+        page.id,
+        el.id,
+        {
+          x,
+          y,
+          width,
+          height,
+          ...(el.type === 'text' ? { styleModified: true } : {}),
+        },
+        false
+      );
     };
 
     const onUp = () => {
@@ -892,18 +906,65 @@ export const PageView: React.FC<PageViewProps> = ({
                   }`}
                 />
 
-                {/* Move pill for selected/editing text boxes so moving is effortless alongside instant click-to-type */}
+                {/* Top Floating Move & Widen Bar for selected/editing text boxes */}
+                {el.type === 'text' && isSelected && (
+                  <div
+                    className={`absolute flex items-center gap-1 z-30 select-none ${
+                      el.direction === 'rtl' ? 'right-0' : 'left-0'
+                    } ${el.y < 26 ? 'top-full mt-1' : '-top-7'}`}
+                  >
+                    <div
+                      onPointerDown={(e) => startElementDrag(e, el, true)}
+                      title="Drag anywhere to move this text box"
+                      className="px-2 py-1 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-semibold flex items-center gap-1 cursor-grab active:cursor-grabbing shadow-md whitespace-nowrap"
+                    >
+                      <Move className="w-3 h-3" />
+                      <span>Move</span>
+                    </div>
+                    <button
+                      type="button"
+                      onPointerDown={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const step = 80;
+                        if (el.direction === 'rtl') {
+                          const rightEdge = el.x + el.width;
+                          const nextX = Math.max(12, el.x - step);
+                          updateElement(
+                            page.id,
+                            el.id,
+                            { x: nextX, width: rightEdge - nextX, styleModified: true },
+                            true
+                          );
+                        } else {
+                          const nextW = Math.min(page.widthPt - el.x - 12, el.width + step);
+                          updateElement(
+                            page.id,
+                            el.id,
+                            { width: nextW, styleModified: true },
+                            true
+                          );
+                        }
+                      }}
+                      title="Widen text box (+80 pt)"
+                      className="px-1.5 py-1 rounded-md bg-white hover:bg-blue-50 text-blue-700 border border-blue-300 text-[11px] font-semibold flex items-center gap-1 shadow-sm cursor-pointer whitespace-nowrap"
+                    >
+                      <ArrowLeftRight className="w-3 h-3" />
+                      <span>Wider</span>
+                    </button>
+                  </div>
+                )}
+
+                {/* Draggable top border strip so grabbing near the top edge moves the box effortlessly */}
                 {el.type === 'text' && isSelected && (
                   <div
                     onPointerDown={(e) => startElementDrag(e, el, true)}
-                    title="Drag to move text box"
-                    className={`absolute left-0 px-1.5 py-0.5 bg-blue-600 text-white text-[10px] font-medium flex items-center gap-1 cursor-move shadow-xs z-30 select-none ${
-                      el.y < 18 ? 'top-full rounded-b' : '-top-5 rounded-t'
-                    }`}
-                  >
-                    <Move className="w-2.5 h-2.5" />
-                    <span>Move</span>
-                  </div>
+                    title="Drag border to move"
+                    className="absolute -top-1.5 left-2 right-2 h-2.5 cursor-grab active:cursor-grabbing z-20"
+                  />
                 )}
 
                 {/* Render by element type */}
@@ -1041,17 +1102,34 @@ export const PageView: React.FC<PageViewProps> = ({
                   </svg>
                 )}
 
-                {/* 8 Resize Handles when selected */}
-                {isSelected &&
-                  !isEditing &&
-                  RESIZE_HANDLES.map((h) => (
+                {/* Easy-to-grab Left & Right full-edge resize strips + pill handles (always visible when selected, even while typing!) */}
+                {isSelected && (
+                  <>
                     <div
-                      key={h.dir}
-                      onPointerDown={(e) => startElementResize(e, el, h.dir)}
-                      className="absolute w-2.5 h-2.5 bg-white border-2 border-blue-600 rounded-xs z-30"
-                      style={{ ...h.style, cursor: h.cursor }}
-                    />
-                  ))}
+                      onPointerDown={(e) => startElementResize(e, el, 'w')}
+                      title="Drag left edge to resize box width"
+                      className="absolute top-0 bottom-0 -left-2 w-4 cursor-ew-resize z-30 flex items-center justify-center group/edge"
+                    >
+                      <div className="w-1.5 h-5 max-h-[85%] rounded-full bg-white border-2 border-blue-600 shadow-xs group-hover/edge:bg-blue-600 group-hover/edge:scale-110 transition-transform" />
+                    </div>
+                    <div
+                      onPointerDown={(e) => startElementResize(e, el, 'e')}
+                      title="Drag right edge to resize box width"
+                      className="absolute top-0 bottom-0 -right-2 w-4 cursor-ew-resize z-30 flex items-center justify-center group/edge"
+                    >
+                      <div className="w-1.5 h-5 max-h-[85%] rounded-full bg-white border-2 border-blue-600 shadow-xs group-hover/edge:bg-blue-600 group-hover/edge:scale-110 transition-transform" />
+                    </div>
+
+                    {CORNER_HANDLES.map((h) => (
+                      <div
+                        key={h.dir}
+                        onPointerDown={(e) => startElementResize(e, el, h.dir)}
+                        className="absolute w-3 h-3 bg-white border-2 border-blue-600 rounded-xs shadow-xs hover:bg-blue-600 hover:scale-110 transition-transform z-30"
+                        style={{ ...h.style, cursor: h.cursor }}
+                      />
+                    ))}
+                  </>
+                )}
               </div>
             );
           })}

@@ -49,8 +49,9 @@ Open the local URL shown in the terminal (usually `http://localhost:5173`).
 - **Insert Tab:** Insert **Text Box**, **Image** (PNG / JPG / WebP — or simply drag & drop an image onto the window), **Blank Page**, **Rectangle**, **Circle**, **Line**, or **Draw / Sign** (freehand pen with custom color and stroke thickness).
 - **Edit PDF Tab:** **Edit Existing Text**, **Whiteout / Cover** (draw an opaque white box over anything), **Highlight** (4 marker colors), **Sign / Freehand**, and **Page Size & Length**.
 - **Moving & Resizing Elements:**
-  - Click any text box to type right away; drag it (`> 3px`) or grab its blue **Move** tab to reposition it.
-  - Drag any of the **8 corner/edge handles** on a selected element to resize it (hold `Shift` while resizing an image to lock aspect ratio).
+  - Click any text box to type right away — **resize handles and the floating `Move` + `Wider` bar stay visible even while typing!**
+  - Grab the blue **Move** button or the top border of a text box to drag it anywhere, or use **Arrow keys** (`Shift + Arrow` for bigger steps) when selected.
+  - Grab anywhere along the **left or right side edge** (wide vertical resize pills), click the **Wider** button (`↔ Wider`) to quickly expand the box width, or drag any corner/top/bottom handle (hold `Shift` while resizing an image to lock aspect ratio).
 
 #### 4. Changing Page Size, Width & Length
 You can resize any single page, a specific page, or all pages at once in **three ways**:
@@ -118,6 +119,7 @@ Click **Options** in the top bar (or **UI 100%** in the bottom status bar) to cu
 | `Ctrl + Y` or `Ctrl + Shift + Z` | Redo |
 | `Ctrl + D` | Duplicate selected element |
 | `Delete` / `Backspace` | Delete selected element (when not typing inside text) |
+| `Arrow Keys` (`Shift + Arrow`) | Nudge selected element cleanly (`2 pt` / `10 pt`) |
 | `Esc` | Exit text editing, deselect, and return to Select tool |
 | `Ctrl + Mouse Wheel` | Zoom in / out smoothly |
 | `Shift + Drag & Drop PDF` | Append / merge PDF pages into the current document |
@@ -165,7 +167,7 @@ npm run dev
 - **לשונית Home:** בחירה והזזה (**Select**), הוספת תיבת טקסט (**Add Text**), שינוי פונט, גודל, הדגשה (**B**), נטוי (**I**), קו תחתון (**U**), צבע טקסט, יישור, שכפול ומחיקה.
 - **לשונית Insert:** הוספת תיבת טקסט, תמונה (**Image** — או פשוט גררו תמונה לחלון), עמוד ריק (**Blank Page**), צורות (**Rectangle / Circle / Line**) וציור/חתימה חופשית (**Draw / Sign**).
 - **לשונית Edit PDF:** עריכת טקסט קיים, טיפקס/כיסוי (**Whiteout / Cover**), מרקר הדגשה (**Highlight** ב-4 צבעים), חתימה חופשית (**Sign / Freehand**) ותפריט **Page Size & Length**.
-- **הזזה ושינוי גודל:** להזזת תיבת טקסט, גררו אותה או תפסו את לשונית ה-**Move** הכחולה שמעליה. לשינוי גודל אלמנט, גררו אחת מ-8 הנקודות שבפינות ובצלעות.
+- **הזזה והרחבה קלה של תיבת הטקסט:** ידיות ההזזה וההרחבה נשארות גלויות **גם תוך כדי הקלדה!** גררו את כפתור **Move** הכחול (או המסגרת העליונה) כדי להזיז, גררו את **הדופן השמאלית או הימנית** (או לחצו על כפתור **Wider** ליד `Move`) כדי להרחיב את הקובייה במהירות, או הזיזו בדיוק עם **מקשי החצים** (`Shift + חצים` לצעדים גדולים).
 
 #### 4. שינוי אורך ורוחב עמוד והחזרה לגודל המקורי
 אפשר לשנות אורך ורוחב עמוד ב-3 דרכים נוחות:
@@ -202,6 +204,7 @@ npm run dev
 | `Ctrl + Y` / `Ctrl + Shift + Z` | ביצוע מחדש (Redo) |
 | `Ctrl + D` | שכפול אלמנט נבחר |
 | `Delete` / `Backspace` | מחיקת אלמנט נבחר |
+| `חצים` (`Shift + חצים`) | הזזה מדויקת של אלמנט נבחר |
 | `Esc` | יציאה מעריכת טקסט וחזרה לכלי הבחירה |
 | `Ctrl + גלגלת עכבר` | זום פנימה / החוצה |
 | `Shift + גרירת PDF` | צירוף / מיזוג עמודי PDF למסמך הנוכחי |

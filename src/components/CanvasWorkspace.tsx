@@ -80,6 +80,31 @@ export const CanvasWorkspace: React.FC<CanvasWorkspaceProps> = ({
           e.preventDefault();
           deleteSelectedElement();
         }
+      } else if (
+        e.key === 'ArrowUp' ||
+        e.key === 'ArrowDown' ||
+        e.key === 'ArrowLeft' ||
+        e.key === 'ArrowRight'
+      ) {
+        const state = useEditorStore.getState();
+        if (!state.selectedElementId || state.editingElementId) return;
+        const page = state.pages.find((p) => p.id === state.activePageId);
+        const el = page?.elements.find((item) => item.id === state.selectedElementId);
+        if (!page || !el) return;
+        e.preventDefault();
+        const step = e.shiftKey ? 10 : 2;
+        const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
+        const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
+        state.updateElement(
+          page.id,
+          el.id,
+          {
+            x: el.x + dx,
+            y: el.y + dy,
+            ...(el.type === 'text' ? { styleModified: true } : {}),
+          },
+          true
+        );
       }
     };
 
