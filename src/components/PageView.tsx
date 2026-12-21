@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { GripHorizontal } from 'lucide-react';
+import { GripHorizontal, GripVertical, Move } from 'lucide-react';
 import { useEditorStore } from '../store/useEditorStore';
 import type {
   DetectedTextBlock,
@@ -81,6 +81,7 @@ export const PageView: React.FC<PageViewProps> = ({
   const [isVisible, setIsVisible] = useState(false);
   const [detectedBlocks, setDetectedBlocks] = useState<DetectedTextBlock[]>([]);
   const [isResizingLength, setIsResizingLength] = useState(false);
+  const [isResizingWidth, setIsResizingWidth] = useState(false);
 
   // Draft shape or freehand stroke while dragging
   const [draftShape, setDraftShape] = useState<{
@@ -147,9 +148,16 @@ export const PageView: React.FC<PageViewProps> = ({
     };
   }, [isVisible, page.source, page.rotation, zoom]);
 
-  // Lazily extract Acrobat-style editable PDF text blocks only when Edit PDF Text mode is active
+  // Lazily extract editable PDF text blocks when visible in Select or Edit PDF Text mode
+  // so clicking directly on PDF text immediately lets you edit it like Word
   useEffect(() => {
-    if (!isVisible || activeTool !== 'edit-pdf-text' || !page.source) return;
+    if (
+      !isVisible ||
+      !page.source ||
+      (activeTool !== 'select' && activeTool !== 'edit-pdf-text')
+    ) {
+      return;
+    }
     let cancelled = false;
     void extractPageTextBlocks(page.source.sourcePdfId, page.source.pageIndex).then(
       (blocks) => {
@@ -366,12 +374,13 @@ export const PageView: React.FC<PageViewProps> = ({
     }
   };
 
-  // Drag an existing element
+  // Drag an existing element — for text elements, a simple click (without dragging) immediately starts editing like Word!
   const startElementDrag = (
     e: React.PointerEvent,
-    el: PageElement
+    el: PageElement,
+    forceDrag = false
   ) => {
-    if (e.button !== 0 || editingElementId === el.id) return;
+    if (e.button !== 0 || (!forceDrag && editingElementId === el.id)) return;
     e.stopPropagation();
     selectElement(page.id, el.id);
 
@@ -387,12 +396,14 @@ export const PageView: React.FC<PageViewProps> = ({
     let moved = false;
 
     const onMove = (ev: PointerEvent) => {
-      const dxPt = pxToPt(ev.clientX - startClientX, zoom);
-      const dyPt = pxToPt(ev.clientY - startClientY, zoom);
-      if (!moved && Math.hypot(dxPt, dyPt) > 1) {
+      const dxPx = ev.clientX - startClientX;
+      const dyPx = ev.clientY - startClientY;
+      if (!moved && Math.hypot(dxPx, dyPx) > 3) {
         moved = true;
       }
       if (moved) {
+        const dxPt = pxToPt(dxPx, zoom);
+        const dyPt = pxToPt(dyPx, zoom);
         updateElement(
           page.id,
           el.id,
@@ -410,6 +421,9 @@ export const PageView: React.FC<PageViewProps> = ({
       window.removeEventListener('pointerup', onUp);
       if (moved) {
         commitHistorySnapshot(snapshot);
+      } else if (!forceDrag && el.type === 'text') {
+        // Instant single-click Word-style editing!
+        setEditingElementId(el.id);
       }
     };
 
@@ -499,6 +513,37 @@ export const PageView: React.FC<PageViewProps> = ({
     window.addEventListener('pointerup', onUp);
   };
 
+  // Drag the right grip handle to change page width directly!
+  const startPageWidthResize = (e: React.PointerEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
+    setActivePageId(page.id);
+    setIsResizingWidth(true);
+
+    const startClientX = e.clientX;
+    const origWidth = page.widthPt;
+    const stateBefore = useEditorStore.getState();
+    const snapshot = {
+      title: stateBefore.title,
+      pages: structuredClone(stateBefore.pages),
+    };
+
+    const onMove = (ev: PointerEvent) => {
+      const dxPt = pxToPt(ev.clientX - startClientX, zoom);
+      resizePage(page.id, origWidth + dxPt, page.heightPt, false, false);
+    };
+
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      setIsResizingWidth(false);
+      commitHistorySnapshot(snapshot);
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
   const isActivePage = activePageId === page.id;
 
   const surfaceCursor =
@@ -529,269 +574,310 @@ export const PageView: React.FC<PageViewProps> = ({
         </span>
       </div>
 
-      {/* Main Page Surface */}
-      <div
-        ref={surfaceRef}
-        onPointerDown={handleSurfacePointerDown}
-        className={`relative overflow-hidden page-shadow transition-shadow ${surfaceCursor} ${
-          isActivePage ? 'ring-2 ring-blue-500/70' : 'ring-1 ring-slate-300/80'
-        }`}
-        style={{
-          width: widthPx,
-          height: heightPx,
-          backgroundColor: page.backgroundColor,
-        }}
-      >
-        {/* Imported PDF Base Canvas (anchored top-left so extending height adds space below) */}
-        {page.source && isVisible && (
-          <canvas
-            ref={canvasRef}
-            className="absolute top-0 left-0 pointer-events-none"
-            style={{
-              width: ptToPx(sourceDisplayWidthPt, zoom),
-              height: ptToPx(sourceDisplayHeightPt, zoom),
-            }}
-          />
-        )}
-
-        {/* Word-style Page Margin Guides */}
-        {showMargins && (
-          <div
-            className="absolute pointer-events-none border border-dashed border-sky-400/40"
-            style={{
-              top: ptToPx(page.margins.top, zoom),
-              right: ptToPx(page.margins.right, zoom),
-              bottom: ptToPx(page.margins.bottom, zoom),
-              left: ptToPx(page.margins.left, zoom),
-            }}
-          />
-        )}
-
-        {/* Acrobat-style Detected PDF Text Blocks (in Edit PDF Text mode) */}
-        {activeTool === 'edit-pdf-text' && page.source && (
-          <div className="absolute inset-0 z-10">
-            {detectedBlocks
-              .filter((b) => !page.replacedBlockIds.includes(b.id))
-              .map((block) => (
-                <button
-                  key={block.id}
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    replacePdfTextBlock(page.id, block);
-                  }}
-                  title={`Click to edit: "${block.text}"`}
-                  className="absolute border border-dashed border-blue-500/70 bg-blue-500/5 hover:bg-blue-500/20 hover:border-blue-600 transition-colors cursor-text rounded-[2px]"
-                  style={{
-                    left: ptToPx(block.x, zoom),
-                    top: ptToPx(block.y, zoom),
-                    width: ptToPx(block.width, zoom),
-                    height: ptToPx(block.height, zoom),
-                  }}
-                />
-              ))}
-          </div>
-        )}
-
-        {/* Interactive User Elements Layer */}
-        {page.elements.map((el) => {
-          const isSelected = selectedElementId === el.id;
-          const isEditing = editingElementId === el.id;
-
-          return (
-            <div
-              key={el.id}
-              onPointerDown={(e) => startElementDrag(e, el)}
-              onDoubleClick={(e) => {
-                e.stopPropagation();
-                if (el.type === 'text') {
-                  selectElement(page.id, el.id);
-                  setEditingElementId(el.id);
-                }
-              }}
-              className={`absolute group ${
-                isSelected ? 'z-20' : 'z-10'
-              } ${isEditing ? 'cursor-text' : 'cursor-move'}`}
+      {/* Main Page Surface + Right Width Handle */}
+      <div className="relative flex items-center">
+        <div
+          ref={surfaceRef}
+          onPointerDown={handleSurfacePointerDown}
+          className={`relative overflow-hidden page-shadow transition-shadow ${surfaceCursor} ${
+            isActivePage ? 'ring-2 ring-blue-500/70' : 'ring-1 ring-slate-300/80'
+          }`}
+          style={{
+            width: widthPx,
+            height: heightPx,
+            backgroundColor: page.backgroundColor,
+          }}
+        >
+          {/* Imported PDF Base Canvas (anchored top-left so extending height/width adds space cleanly) */}
+          {page.source && isVisible && (
+            <canvas
+              ref={canvasRef}
+              className="absolute top-0 left-0 pointer-events-none"
               style={{
-                left: ptToPx(el.x, zoom),
-                top: ptToPx(el.y, zoom),
-                width: ptToPx(el.width, zoom),
-                height: ptToPx(el.height, zoom),
-                opacity: el.opacity,
+                width: ptToPx(sourceDisplayWidthPt, zoom),
+                height: ptToPx(sourceDisplayHeightPt, zoom),
               }}
-            >
-              {/* Selection outline */}
-              <div
-                className={`absolute -inset-[1px] pointer-events-none rounded-[2px] ${
-                  isSelected
-                    ? 'ring-2 ring-blue-500'
-                    : 'group-hover:ring-1 group-hover:ring-blue-400/60'
-                }`}
-              />
-
-              {/* Render by element type */}
-              {el.type === 'text' && (
-                <div
-                  className="w-full h-full overflow-hidden"
-                  style={{
-                    backgroundColor: el.backgroundColor,
-                    padding: el.isPdfReplacement
-                      ? `${ptToPx(1, zoom)}px`
-                      : `${ptToPx(4, zoom)}px`,
-                    fontFamily: cssFontFamily(el.fontFamily),
-                    fontSize: ptToPx(el.fontSize, zoom),
-                    fontWeight: el.bold ? 700 : 400,
-                    fontStyle: el.italic ? 'italic' : 'normal',
-                    textDecoration: el.underline ? 'underline' : 'none',
-                    color: el.color,
-                    textAlign: el.align,
-                    lineHeight: el.lineHeight,
-                  }}
-                >
-                  {isEditing ? (
-                    <textarea
-                      autoFocus
-                      value={el.text}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        const scrollH = pxToPt(e.target.scrollHeight, zoom) + 8;
-                        updateElement(page.id, el.id, {
-                          text: val,
-                          height: Math.max(el.height, scrollH),
-                        });
-                      }}
-                      onBlur={() => setEditingElementId(null)}
-                      onPointerDown={(e) => e.stopPropagation()}
-                      placeholder="Type text…"
-                      className="w-full h-full resize-none bg-transparent outline-none select-text"
-                      style={{
-                        font: 'inherit',
-                        color: 'inherit',
-                        textAlign: 'inherit',
-                        lineHeight: 'inherit',
-                        textDecoration: 'inherit',
-                      }}
-                    />
-                  ) : (
-                    <div className="w-full h-full whitespace-pre-wrap break-words select-none">
-                      {el.text || (
-                        <span className="text-slate-400 italic">Double-click to type</span>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {el.type === 'image' && (
-                <img
-                  src={el.dataUrl}
-                  alt="Inserted graphic"
-                  draggable={false}
-                  className="w-full h-full object-fill pointer-events-none select-none"
-                />
-              )}
-
-              {el.type === 'shape' && (
-                <div className="w-full h-full pointer-events-none">
-                  {el.shapeKind === 'line' ? (
-                    <svg className="w-full h-full overflow-visible">
-                      <line
-                        x1="0"
-                        y1="50%"
-                        x2="100%"
-                        y2="50%"
-                        stroke={el.strokeColor}
-                        strokeWidth={Math.max(1, ptToPx(el.strokeWidth, zoom))}
-                      />
-                    </svg>
-                  ) : el.shapeKind === 'ellipse' ? (
-                    <div
-                      className="w-full h-full rounded-full"
-                      style={{
-                        backgroundColor: el.fillColor,
-                        border:
-                          el.strokeColor !== 'transparent' && el.strokeWidth > 0
-                            ? `${ptToPx(el.strokeWidth, zoom)}px solid ${el.strokeColor}`
-                            : 'none',
-                      }}
-                    />
-                  ) : (
-                    <div
-                      className="w-full h-full"
-                      style={{
-                        backgroundColor: el.fillColor,
-                        border:
-                          el.strokeColor !== 'transparent' && el.strokeWidth > 0
-                            ? `${ptToPx(el.strokeWidth, zoom)}px solid ${el.strokeColor}`
-                            : 'none',
-                      }}
-                    />
-                  )}
-                </div>
-              )}
-
-              {el.type === 'drawing' && (
-                <svg
-                  className="w-full h-full overflow-visible pointer-events-none"
-                  viewBox={`0 0 ${Math.max(1, el.width)} ${Math.max(1, el.height)}`}
-                  preserveAspectRatio="none"
-                >
-                  <polyline
-                    fill="none"
-                    stroke={el.strokeColor}
-                    strokeWidth={el.strokeWidth}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    points={el.points.map((p) => `${p.x},${p.y}`).join(' ')}
-                  />
-                </svg>
-              )}
-
-              {/* 8 Resize Handles when selected */}
-              {isSelected &&
-                !isEditing &&
-                RESIZE_HANDLES.map((h) => (
-                  <div
-                    key={h.dir}
-                    onPointerDown={(e) => startElementResize(e, el, h.dir)}
-                    className="absolute w-2.5 h-2.5 bg-white border-2 border-blue-600 rounded-xs z-30"
-                    style={{ ...h.style, cursor: h.cursor }}
-                  />
-                ))}
-            </div>
-          );
-        })}
-
-        {/* Draft shape rubberband while drawing */}
-        {draftShape && (
-          <div
-            className="absolute pointer-events-none border-2 border-dashed border-blue-500 bg-blue-500/10 z-30"
-            style={{
-              left: ptToPx(draftShape.x, zoom),
-              top: ptToPx(draftShape.y, zoom),
-              width: ptToPx(draftShape.width, zoom),
-              height: ptToPx(draftShape.height, zoom),
-              borderRadius: activeTool === 'ellipse' ? '9999px' : '2px',
-            }}
-          />
-        )}
-
-        {/* Draft freehand stroke while drawing */}
-        {draftStroke && draftStroke.length > 1 && (
-          <svg
-            className="absolute inset-0 w-full h-full pointer-events-none z-30"
-            viewBox={`0 0 ${page.widthPt} ${page.heightPt}`}
-          >
-            <polyline
-              fill="none"
-              stroke={drawColor}
-              strokeWidth={drawWidth}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              points={draftStroke.map((p) => `${p.x},${p.y}`).join(' ')}
             />
-          </svg>
-        )}
+          )}
+
+          {/* Word-style Page Margin Guides */}
+          {showMargins && (
+            <div
+              className="absolute pointer-events-none border border-dashed border-sky-400/40"
+              style={{
+                top: ptToPx(page.margins.top, zoom),
+                right: ptToPx(page.margins.right, zoom),
+                bottom: ptToPx(page.margins.bottom, zoom),
+                left: ptToPx(page.margins.left, zoom),
+              }}
+            />
+          )}
+
+          {/* Instant Click-to-Edit Detected PDF Text Blocks (seamless in Select mode, outlined in Edit PDF Text mode) */}
+          {(activeTool === 'select' || activeTool === 'edit-pdf-text') &&
+            page.source &&
+            detectedBlocks.length > 0 && (
+              <div className="absolute inset-0 z-10 pointer-events-none">
+                {detectedBlocks
+                  .filter((b) => !page.replacedBlockIds.includes(b.id))
+                  .map((block) => (
+                    <button
+                      key={block.id}
+                      type="button"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        replacePdfTextBlock(page.id, block);
+                      }}
+                      title={`Click to edit: "${block.text}"`}
+                      className={`pointer-events-auto absolute transition-colors cursor-text rounded-[2px] ${
+                        activeTool === 'edit-pdf-text'
+                          ? 'border border-dashed border-blue-500/75 bg-blue-500/5 hover:bg-blue-500/20 hover:border-blue-600'
+                          : 'border border-transparent hover:border-blue-400/70 hover:bg-blue-500/10'
+                      }`}
+                      style={{
+                        left: ptToPx(block.x, zoom),
+                        top: ptToPx(block.y, zoom),
+                        width: ptToPx(block.width, zoom),
+                        height: ptToPx(block.height, zoom),
+                      }}
+                    />
+                  ))}
+              </div>
+            )}
+
+          {/* Interactive User Elements Layer */}
+          {page.elements.map((el) => {
+            const isSelected = selectedElementId === el.id;
+            const isEditing = editingElementId === el.id;
+
+            return (
+              <div
+                key={el.id}
+                onPointerDown={(e) => startElementDrag(e, el)}
+                onDoubleClick={(e) => {
+                  e.stopPropagation();
+                  if (el.type === 'text') {
+                    selectElement(page.id, el.id);
+                    setEditingElementId(el.id);
+                  }
+                }}
+                className={`absolute group ${
+                  isSelected ? 'z-20' : 'z-10'
+                } ${el.type === 'text' ? 'cursor-text' : 'cursor-move'}`}
+                style={{
+                  left: ptToPx(el.x, zoom),
+                  top: ptToPx(el.y, zoom),
+                  width: ptToPx(el.width, zoom),
+                  height: ptToPx(el.height, zoom),
+                  opacity: el.opacity,
+                }}
+              >
+                {/* Selection outline */}
+                <div
+                  className={`absolute -inset-[1px] pointer-events-none rounded-[2px] ${
+                    isSelected
+                      ? 'ring-2 ring-blue-500'
+                      : 'group-hover:ring-1 group-hover:ring-blue-400/60'
+                  }`}
+                />
+
+                {/* Move pill for selected/editing text boxes so moving is effortless alongside instant click-to-type */}
+                {el.type === 'text' && isSelected && (
+                  <div
+                    onPointerDown={(e) => startElementDrag(e, el, true)}
+                    title="Drag to move text box"
+                    className={`absolute left-0 px-1.5 py-0.5 bg-blue-600 text-white text-[10px] font-medium flex items-center gap-1 cursor-move shadow-xs z-30 select-none ${
+                      el.y < 18 ? 'top-full rounded-b' : '-top-5 rounded-t'
+                    }`}
+                  >
+                    <Move className="w-2.5 h-2.5" />
+                    <span>Move</span>
+                  </div>
+                )}
+
+                {/* Render by element type */}
+                {el.type === 'text' && (
+                  <div
+                    className="w-full h-full overflow-hidden"
+                    style={{
+                      backgroundColor: el.backgroundColor,
+                      padding: el.isPdfReplacement
+                        ? `${ptToPx(1, zoom)}px`
+                        : `${ptToPx(4, zoom)}px`,
+                      fontFamily: cssFontFamily(el.fontFamily),
+                      fontSize: ptToPx(el.fontSize, zoom),
+                      fontWeight: el.bold ? 700 : 400,
+                      fontStyle: el.italic ? 'italic' : 'normal',
+                      textDecoration: el.underline ? 'underline' : 'none',
+                      color: el.color,
+                      textAlign: el.align,
+                      lineHeight: el.lineHeight,
+                    }}
+                  >
+                    {isEditing ? (
+                      <textarea
+                        autoFocus
+                        value={el.text}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          const scrollH = pxToPt(e.target.scrollHeight, zoom) + 8;
+                          updateElement(page.id, el.id, {
+                            text: val,
+                            height: Math.max(el.height, scrollH),
+                          });
+                        }}
+                        onBlur={() => setEditingElementId(null)}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        placeholder="Type text…"
+                        className="w-full h-full resize-none bg-transparent outline-none select-text"
+                        style={{
+                          font: 'inherit',
+                          color: 'inherit',
+                          textAlign: 'inherit',
+                          lineHeight: 'inherit',
+                          textDecoration: 'inherit',
+                        }}
+                      />
+                    ) : (
+                      <div className="w-full h-full whitespace-pre-wrap break-words select-none">
+                        {el.text || (
+                          <span className="text-slate-400 italic">Click to type</span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {el.type === 'image' && (
+                  <img
+                    src={el.dataUrl}
+                    alt="Inserted graphic"
+                    draggable={false}
+                    className="w-full h-full object-fill pointer-events-none select-none"
+                  />
+                )}
+
+                {el.type === 'shape' && (
+                  <div className="w-full h-full pointer-events-none">
+                    {el.shapeKind === 'line' ? (
+                      <svg className="w-full h-full overflow-visible">
+                        <line
+                          x1="0"
+                          y1="50%"
+                          x2="100%"
+                          y2="50%"
+                          stroke={el.strokeColor}
+                          strokeWidth={Math.max(1, ptToPx(el.strokeWidth, zoom))}
+                        />
+                      </svg>
+                    ) : el.shapeKind === 'ellipse' ? (
+                      <div
+                        className="w-full h-full rounded-full"
+                        style={{
+                          backgroundColor: el.fillColor,
+                          border:
+                            el.strokeColor !== 'transparent' && el.strokeWidth > 0
+                              ? `${ptToPx(el.strokeWidth, zoom)}px solid ${el.strokeColor}`
+                              : 'none',
+                        }}
+                      />
+                    ) : (
+                      <div
+                        className="w-full h-full"
+                        style={{
+                          backgroundColor: el.fillColor,
+                          border:
+                            el.strokeColor !== 'transparent' && el.strokeWidth > 0
+                              ? `${ptToPx(el.strokeWidth, zoom)}px solid ${el.strokeColor}`
+                              : 'none',
+                        }}
+                      />
+                    )}
+                  </div>
+                )}
+
+                {el.type === 'drawing' && (
+                  <svg
+                    className="w-full h-full overflow-visible pointer-events-none"
+                    viewBox={`0 0 ${Math.max(1, el.width)} ${Math.max(1, el.height)}`}
+                    preserveAspectRatio="none"
+                  >
+                    <polyline
+                      fill="none"
+                      stroke={el.strokeColor}
+                      strokeWidth={el.strokeWidth}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      points={el.points.map((p) => `${p.x},${p.y}`).join(' ')}
+                    />
+                  </svg>
+                )}
+
+                {/* 8 Resize Handles when selected */}
+                {isSelected &&
+                  !isEditing &&
+                  RESIZE_HANDLES.map((h) => (
+                    <div
+                      key={h.dir}
+                      onPointerDown={(e) => startElementResize(e, el, h.dir)}
+                      className="absolute w-2.5 h-2.5 bg-white border-2 border-blue-600 rounded-xs z-30"
+                      style={{ ...h.style, cursor: h.cursor }}
+                    />
+                  ))}
+              </div>
+            );
+          })}
+
+          {/* Draft shape rubberband while drawing */}
+          {draftShape && (
+            <div
+              className="absolute pointer-events-none border-2 border-dashed border-blue-500 bg-blue-500/10 z-30"
+              style={{
+                left: ptToPx(draftShape.x, zoom),
+                top: ptToPx(draftShape.y, zoom),
+                width: ptToPx(draftShape.width, zoom),
+                height: ptToPx(draftShape.height, zoom),
+                borderRadius: activeTool === 'ellipse' ? '9999px' : '2px',
+              }}
+            />
+          )}
+
+          {/* Draft freehand stroke while drawing */}
+          {draftStroke && draftStroke.length > 1 && (
+            <svg
+              className="absolute inset-0 w-full h-full pointer-events-none z-30"
+              viewBox={`0 0 ${page.widthPt} ${page.heightPt}`}
+            >
+              <polyline
+                fill="none"
+                stroke={drawColor}
+                strokeWidth={drawWidth}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                points={draftStroke.map((p) => `${p.x},${p.y}`).join(' ')}
+              />
+            </svg>
+          )}
+        </div>
+
+        {/* Direct Canvas Page-Width Resize Handle */}
+        <div
+          onPointerDown={startPageWidthResize}
+          title="Drag horizontally to make this page wider or narrower"
+          className={`ml-1.5 py-3 px-1 rounded-full flex flex-col items-center justify-center gap-1 text-[10px] font-medium cursor-ew-resize select-none transition-all ${
+            isResizingWidth
+              ? 'bg-blue-600 text-white shadow-md scale-105'
+              : 'bg-white/90 hover:bg-blue-50 text-slate-500 hover:text-blue-700 border border-slate-200 hover:border-blue-300 shadow-xs'
+          }`}
+        >
+          <GripVertical className="w-3.5 h-3.5" />
+          {isResizingWidth && (
+            <span className="whitespace-nowrap px-1">
+              {formatUnitValue(page.widthPt, unit)}
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Direct Canvas Page-Length Resize Handle */}

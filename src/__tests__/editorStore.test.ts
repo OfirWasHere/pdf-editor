@@ -6,19 +6,27 @@ describe('useEditorStore', () => {
     useEditorStore.getState().newBlankDocument('a4');
   });
 
-  it('supports resizing page length and undoing/redoing cleanly', () => {
+  it('supports resizing page width & length, returning to original size, and undoing/redoing', () => {
     const store = useEditorStore.getState();
     const pageId = store.pages[0].id;
+    const origWidth = store.pages[0].widthPt;
     const origHeight = store.pages[0].heightPt;
 
-    store.resizePage(pageId, 595.28, 1300);
+    store.resizePage(pageId, 900, 1300);
+    expect(useEditorStore.getState().pages[0].widthPt).toBe(900);
     expect(useEditorStore.getState().pages[0].heightPt).toBe(1300);
 
-    useEditorStore.getState().undo();
+    useEditorStore.getState().resetPageSize(pageId);
+    expect(useEditorStore.getState().pages[0].widthPt).toBeCloseTo(origWidth, 1);
     expect(useEditorStore.getState().pages[0].heightPt).toBeCloseTo(origHeight, 1);
 
-    useEditorStore.getState().redo();
+    useEditorStore.getState().undo();
+    expect(useEditorStore.getState().pages[0].widthPt).toBe(900);
     expect(useEditorStore.getState().pages[0].heightPt).toBe(1300);
+
+    useEditorStore.getState().redo();
+    expect(useEditorStore.getState().pages[0].widthPt).toBeCloseTo(origWidth, 1);
+    expect(useEditorStore.getState().pages[0].heightPt).toBeCloseTo(origHeight, 1);
   });
 
   it('adds, duplicates, reorders, and rotates pages', () => {
@@ -67,5 +75,30 @@ describe('useEditorStore', () => {
 
     after.deleteSelectedElement();
     expect(useEditorStore.getState().pages[0].replacedBlockIds).not.toContain('blk_1');
+  });
+
+  it('supports UI scale clamping, Easy Reading (Senior Mode), and resetting UI prefs', () => {
+    const s = useEditorStore.getState();
+    s.updateUiPrefs({ uiScale: 220 });
+    expect(useEditorStore.getState().uiPrefs.uiScale).toBe(160);
+
+    s.updateUiPrefs({ uiScale: 40 });
+    expect(useEditorStore.getState().uiPrefs.uiScale).toBe(80);
+
+    useEditorStore.getState().applySeniorMode();
+    const senior = useEditorStore.getState();
+    expect(senior.uiPrefs.uiScale).toBe(135);
+    expect(senior.uiPrefs.highContrast).toBe(true);
+    expect(senior.uiPrefs.boldUiText).toBe(true);
+    expect(senior.uiPrefs.alwaysShowLabels).toBe(true);
+    expect(senior.textDefaults.fontSize).toBeGreaterThanOrEqual(16);
+
+    senior.resetUiPrefs();
+    expect(useEditorStore.getState().uiPrefs).toEqual({
+      uiScale: 100,
+      highContrast: false,
+      boldUiText: false,
+      alwaysShowLabels: false,
+    });
   });
 });

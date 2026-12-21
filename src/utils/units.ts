@@ -7,6 +7,8 @@ export const PT_PER_MM = 72 / 25.4;
 
 export function ptToUnit(pt: number, unit: Unit): number {
   switch (unit) {
+    case 'px':
+      return pt * PT_TO_PX;
     case 'mm':
       return pt / PT_PER_MM;
     case 'in':
@@ -18,6 +20,8 @@ export function ptToUnit(pt: number, unit: Unit): number {
 
 export function unitToPt(value: number, unit: Unit): number {
   switch (unit) {
+    case 'px':
+      return value / PT_TO_PX;
     case 'mm':
       return value * PT_PER_MM;
     case 'in':
@@ -29,6 +33,7 @@ export function unitToPt(value: number, unit: Unit): number {
 
 export function formatUnitValue(pt: number, unit: Unit): string {
   const v = ptToUnit(pt, unit);
+  if (unit === 'px') return `${Math.round(v)} px`;
   if (unit === 'pt') return `${Math.round(v)} pt`;
   if (unit === 'mm') return `${Math.round(v * 10) / 10} mm`;
   return `${Math.round(v * 100) / 100} in`;

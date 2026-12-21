@@ -212,7 +212,7 @@ export const PageThumbnails: React.FC<PageThumbnailsProps> = ({ onJumpToPage }) 
   if (!showThumbnails) return null;
 
   return (
-    <aside className="w-44 bg-slate-50 border-r border-slate-200 flex flex-col shrink-0 z-10">
+    <aside className="w-44 max-w-[30vw] bg-slate-50 border-r border-slate-200 flex flex-col shrink-0 z-10">
       <div className="px-3 py-2 border-b border-slate-200 flex items-center justify-between">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
           Pages ({pages.length})

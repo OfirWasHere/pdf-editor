@@ -6,6 +6,7 @@ import {
   Layers,
   Loader2,
   Redo2,
+  SlidersHorizontal,
   Undo2,
   FileText,
 } from 'lucide-react';
@@ -22,6 +23,9 @@ export const TopBar: React.FC = () => {
   const canRedo = useEditorStore((s) => s.future.length > 0);
   const isExporting = useEditorStore((s) => s.isExporting);
   const isLoadingPdf = useEditorStore((s) => s.isLoadingPdf);
+  const setOptionsOpen = useEditorStore((s) => s.setOptionsOpen);
+  const uiScale = useEditorStore((s) => s.uiPrefs.uiScale);
+  const alwaysShowLabels = useEditorStore((s) => s.uiPrefs.alwaysShowLabels);
 
   const openInputRef = useRef<HTMLInputElement>(null);
   const mergeInputRef = useRef<HTMLInputElement>(null);
@@ -37,7 +41,7 @@ export const TopBar: React.FC = () => {
   };
 
   return (
-    <header className="h-12 bg-slate-900 text-white px-3 flex items-center justify-between gap-3 border-b border-slate-800 shrink-0 z-30">
+    <header className="min-h-12 py-1.5 bg-slate-900 text-white px-3 flex items-center justify-between gap-2 flex-wrap border-b border-slate-800 shrink-0 z-30">
       {/* Left: Brand & Editable Document Title */}
       <div className="flex items-center gap-2.5 min-w-0">
         <div className="flex items-center gap-2 pr-2 border-r border-slate-700/80">
@@ -67,15 +71,15 @@ export const TopBar: React.FC = () => {
       </div>
 
       {/* Center: Quick File & History Actions */}
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-1 flex-wrap">
         <button
           type="button"
           onClick={() => newBlankDocument('a4')}
           title="New Blank Document"
           className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800 rounded-md transition-colors cursor-pointer"
         >
-          <FilePlus2 className="w-3.5 h-3.5" />
-          <span className="hidden md:inline">New</span>
+          <FilePlus2 className="w-3.5 h-3.5 shrink-0" />
+          <span className={alwaysShowLabels ? 'inline' : 'hidden md:inline'}>New</span>
         </button>
 
         <button
@@ -84,8 +88,8 @@ export const TopBar: React.FC = () => {
           title="Open PDF (or drag & drop anywhere)"
           className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800 rounded-md transition-colors cursor-pointer"
         >
-          <FolderOpen className="w-3.5 h-3.5 text-amber-400" />
-          <span className="hidden sm:inline">Open PDF</span>
+          <FolderOpen className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+          <span className={alwaysShowLabels ? 'inline' : 'hidden sm:inline'}>Open PDF</span>
         </button>
 
         <button
@@ -94,8 +98,8 @@ export const TopBar: React.FC = () => {
           title="Append / Merge another PDF"
           className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800 rounded-md transition-colors cursor-pointer"
         >
-          <Layers className="w-3.5 h-3.5 text-sky-400" />
-          <span className="hidden lg:inline">Merge PDF</span>
+          <Layers className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+          <span className={alwaysShowLabels ? 'inline' : 'hidden lg:inline'}>Merge PDF</span>
         </button>
 
         <div className="h-4 w-px bg-slate-700 mx-1" />
@@ -105,23 +109,40 @@ export const TopBar: React.FC = () => {
           onClick={undo}
           disabled={!canUndo}
           title="Undo (Ctrl+Z)"
-          className="p-1.5 rounded-md text-slate-200 hover:bg-slate-800 disabled:opacity-35 disabled:hover:bg-transparent transition-colors cursor-pointer disabled:cursor-default"
+          className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-xs font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-35 disabled:hover:bg-transparent transition-colors cursor-pointer disabled:cursor-default"
         >
-          <Undo2 className="w-4 h-4" />
+          <Undo2 className="w-4 h-4 shrink-0" />
+          {alwaysShowLabels && <span>Undo</span>}
         </button>
         <button
           type="button"
           onClick={redo}
           disabled={!canRedo}
           title="Redo (Ctrl+Y)"
-          className="p-1.5 rounded-md text-slate-200 hover:bg-slate-800 disabled:opacity-35 disabled:hover:bg-transparent transition-colors cursor-pointer disabled:cursor-default"
+          className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-xs font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-35 disabled:hover:bg-transparent transition-colors cursor-pointer disabled:cursor-default"
         >
-          <Redo2 className="w-4 h-4" />
+          <Redo2 className="w-4 h-4 shrink-0" />
+          {alwaysShowLabels && <span>Redo</span>}
         </button>
       </div>
 
-      {/* Right: Export PDF */}
+      {/* Right: Options & Export PDF */}
       <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setOptionsOpen(true)}
+          title="Display & Accessibility Options (UI size, big letters, contrast)"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-medium border border-slate-700 transition-colors cursor-pointer"
+        >
+          <SlidersHorizontal className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+          <span>Options</span>
+          {uiScale !== 100 && (
+            <span className="text-[10px] px-1 rounded bg-slate-700 text-sky-300">
+              {uiScale}%
+            </span>
+          )}
+        </button>
+
         <button
           type="button"
           onClick={() => void exportCurrentDocument()}
@@ -129,9 +150,9 @@ export const TopBar: React.FC = () => {
           className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-blue-600 hover:bg-blue-500 active:bg-blue-700 disabled:opacity-60 text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
         >
           {isExporting ? (
-            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
           ) : (
-            <Download className="w-3.5 h-3.5" />
+            <Download className="w-3.5 h-3.5 shrink-0" />
           )}
           <span>{isExporting ? 'Exporting…' : 'Save PDF'}</span>
         </button>

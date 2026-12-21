@@ -54,12 +54,14 @@ src/
 ├── store/
 │   └── useEditorStore.ts       # Zustand store: pages, selection, tools, ribbon tab, zoom, undo/redo, toasts
 ├── components/
-│   ├── TopBar.tsx              # Editable title, New/Open/Merge PDF, Undo/Redo, Save PDF button
+│   ├── TopBar.tsx              # Editable title, New/Open/Merge PDF, Undo/Redo, Options button, Save PDF button
+│   ├── OptionsModal.tsx        # Display & Accessibility options: UI scale (80-160%), Senior Mode, High Contrast, Bold UI, button labels, default text size, panel toggles
 │   ├── Ribbon.tsx              # Tabbed Word/Acrobat ribbon (Home, Insert, Page Layout, Edit PDF)
+│   ├── PageSizeMenu.tsx        # Popover menu with target page selector, px/mm/in/pt width & height inputs, presets, and Return to Original Size
 │   ├── PageThumbnails.tsx      # Left sidebar: lazy thumbnail canvases, drag-to-reorder, rotate/dup/delete
 │   ├── CanvasWorkspace.tsx     # Scroll stage, full-window drag & drop overlay, Ctrl+Wheel zoom, keyboard shortcuts
-│   ├── PageView.tsx            # Single page: lazy pdf.js canvas, margin guides, Acrobat text overlay, element drag/resize/edit, bottom page-length handle
-│   ├── InspectorPanel.tsx      # Right panel: element properties OR active page dimensions/margins/background
+│   ├── PageView.tsx            # Single page: lazy pdf.js canvas, margin guides, instant click-to-edit text (user + PDF), bottom length & right width handles
+│   ├── InspectorPanel.tsx      # Right panel: element properties OR page selector + width/length/reset-to-original/margins/background
 │   ├── StatusBar.tsx           # Bottom bar: page X of Y, dimensions, panel toggles, Fit Width, zoom slider
 │   └── ToastContainer.tsx      # Transient toast notifications
 └── __tests__/
@@ -87,10 +89,11 @@ src/
 - When the user changes `widthPt` or `heightPt` (e.g. extending page length from 297mm to 450mm) or rotates/recolors the page, export creates a new page of `[widthPt, heightPt]`, fills background if needed, embeds the original page with `outDoc.embedPage(srcPage)`, and draws it **top-left anchored** (`y: pageModel.heightPt - embedded.height`).
 - Visually in `PageView.tsx`, the `pdf.js` `<canvas>` is likewise positioned `top: 0; left: 0` at `sourceDisplayWidthPt × sourceDisplayHeightPt`, guaranteeing WYSIWYG parity when stretching or cropping a page.
 
-### D. Acrobat-Style "Edit Existing PDF Text"
-- Triggered only when `activeTool === 'edit-pdf-text'` on a visible imported page.
-- `extractPageTextBlocks()` runs `page.getTextContent()`, transforms PDF matrices via `pdfjsLib.Util.transform(viewport.transform, item.transform)`, groups nearby spans on the same baseline, and caches results per `sourcePdfId:pageIndex`.
-- Clicking a block calls `replacePdfTextBlock()`, which appends a `TextElement` with `isPdfReplacement: true`, `backgroundColor: '#ffffff'`, and `replacedBlockId: block.id`, and adds `block.id` to `page.replacedBlockIds`.
+### D. Acrobat-Style & Word-Style Instant Text Editing
+- **User text boxes:** Single-clicking a `TextElement` (pointer release with `< 3px` drag distance) immediately enters inline `<textarea>` editing (`setEditingElementId`), just like Microsoft Word. Dragging `> 3px` or grabbing the top blue `Move` pill moves the text box cleanly.
+- **Imported PDF text:** `extractPageTextBlocks()` lazily runs on visible imported pages in both `select` and `edit-pdf-text` modes (`page.getTextContent()`, matrix transform via `pdfjsLib.Util.transform`, baseline line grouping, cached per `sourcePdfId:pageIndex`).
+- In `select` mode, hovering existing PDF text reveals a subtle text-edit highlight and clicking immediately calls `replacePdfTextBlock()`; in `edit-pdf-text` mode, all detected blocks show dashed outlines simultaneously.
+- `replacePdfTextBlock()` appends a `TextElement` with `isPdfReplacement: true`, `backgroundColor: '#ffffff'`, and `replacedBlockId: block.id`, and adds `block.id` to `page.replacedBlockIds`.
 - Deleting that element (or undoing) removes the `replacedBlockId` so the original PDF text becomes visible/clickable again.
 
 ### E. Performance Rules (Keep It Fast!)
@@ -107,12 +110,14 @@ src/
 - [x] Vite + React 19 + TypeScript + Tailwind v4 + Zustand + `pdfjs-dist` (Web Worker) + `pdf-lib`
 - [x] Word + Acrobat studio UI: TopBar, tabbed Ribbon (`Home`, `Insert`, `Page Layout`, `Edit PDF`), lazy Page Thumbnails sidebar, right Inspector Panel, StatusBar
 - [x] Drag & drop `.pdf` to open (or `Shift` + drop to merge/append), drag & drop PNG/JPG/WebP images onto active page
-- [x] Custom page width & **page length** controls (presets, exact `mm`/`in`/`pt` inputs, `+50mm`/`-50mm`, "Fit Page Length to Content", "Apply to All Pages", AND direct bottom-of-page drag handle on the canvas)
+- [x] Custom page **width** & **length** controls: `PageSizeMenu` popover (with Target Page selector for single page / specific page / all pages, `px`/`mm`/`in`/`pt` numeric inputs, +/- nudge buttons, presets, **Return to Original Size**, and **Fit Length to Content**), right Inspector Panel controls, AND direct right-edge (width) & bottom-edge (length) drag handles on every page on the canvas
+- [x] Instant single-click Word-style text editing (both user text boxes and existing text inside imported PDFs), plus Acrobat visual outline mode (`Edit Existing Text`)
 - [x] Page organizer: add blank page, duplicate, delete, rotate 90°, drag-and-drop reorder in thumbnails sidebar
 - [x] Editing tools: Select/Move/8-handle Resize, Add Text Box with inline editing & typography controls, Acrobat-style "Edit Existing PDF Text", Whiteout/Cover, Highlight (4 colors), Shapes (Rect, Ellipse, Line), Freehand Draw/Signature, Insert Image
 - [x] Lossless `.pdf` export preserving imported vectors + custom page dimensions + all overlays
 - [x] Undo/Redo (60-step stack) + keyboard shortcuts (`Ctrl+S`, `Ctrl+Z`, `Ctrl+Y`, `Ctrl+D`, `Del`, `Esc`, `Ctrl+Wheel`)
-- [x] Unit tests (`vitest`) for unit math & end-to-end PDF export + extended imported page resizing
+- [x] **Display & Accessibility Options (`OptionsModal.tsx`)**: Root `rem`-based UI scaling (`80%–160%`, presets for Compact 85%, Standard 100%, Large 120%, Extra Large 140%) that scales all UI chrome without distorting physical PDF page dimensions, one-click **Easy Reading (Senior Mode)** preset, High Contrast mode, Bold UI text, Always Show Button Labels, Default Document Font Size, panel visibility toggles, persisted in `localStorage` (`pdf-studio-ui-prefs-v1`)
+- [x] Unit tests (`vitest`) for unit math, Zustand store (resize/reset/UI prefs/undo-redo), & end-to-end PDF export + extended imported page resizing
 - [x] `AI_README.md` & `README.md`
 
 ### 🔜 Stage 2 — Word-Style Rich Flow Editing, Unicode Fonts & Persistence (NEXT)

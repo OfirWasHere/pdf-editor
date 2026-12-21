@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -25,9 +25,14 @@ export const InspectorPanel: React.FC = () => {
   const reorderElementZ = useEditorStore((s) => s.reorderElementZ);
 
   const resizePage = useEditorStore((s) => s.resizePage);
+  const resetPageSize = useEditorStore((s) => s.resetPageSize);
   const fitPageLengthToContent = useEditorStore((s) => s.fitPageLengthToContent);
   const setPageBackground = useEditorStore((s) => s.setPageBackground);
   const setPageMargins = useEditorStore((s) => s.setPageMargins);
+  const setActivePageId = useEditorStore((s) => s.setActivePageId);
+  const pushToast = useEditorStore((s) => s.pushToast);
+
+  const [applyScope, setApplyScope] = useState<'single' | 'all'>('single');
 
   if (!showInspector) return null;
 
@@ -36,10 +41,18 @@ export const InspectorPanel: React.FC = () => {
 
   const selectedEl = activePage.elements.find((e) => e.id === selectedElementId);
 
-  const toDisp = (pt: number) => Math.round(ptToUnit(pt, unit) * 10) / 10;
+  const toDisp = (pt: number) =>
+    unit === 'px' || unit === 'pt'
+      ? Math.round(ptToUnit(pt, unit))
+      : Math.round(ptToUnit(pt, unit) * 10) / 10;
+
+  const origW = activePage.source?.originalWidthPt ?? activePage.originalWidthPt;
+  const origH = activePage.source?.originalHeightPt ?? activePage.originalHeightPt;
+  const isAll = applyScope === 'all';
+  const nudgeAmt = unit === 'px' ? 100 : unit === 'mm' ? 50 : unit === 'in' ? 1 : 72;
 
   return (
-    <aside className="w-64 bg-white border-l border-slate-200 flex flex-col shrink-0 z-10 overflow-y-auto">
+    <aside className="w-64 max-w-[34vw] bg-white border-l border-slate-200 flex flex-col shrink-0 z-10 overflow-y-auto">
       <div className="px-3.5 py-2.5 border-b border-slate-200 flex items-center justify-between">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
           {selectedEl ? `${selectedEl.type} Properties` : 'Page Setup'}
@@ -50,6 +63,7 @@ export const InspectorPanel: React.FC = () => {
           aria-label="Measurement unit"
           className="text-[11px] font-medium text-slate-600 bg-slate-100 rounded px-1.5 py-0.5 border border-slate-200"
         >
+          <option value="px">px</option>
           <option value="mm">mm</option>
           <option value="in">in</option>
           <option value="pt">pt</option>
@@ -58,6 +72,34 @@ export const InspectorPanel: React.FC = () => {
 
       {!selectedEl ? (
         <div className="p-3.5 space-y-4 text-xs">
+          {/* Page Selector */}
+          <section className="space-y-1.5">
+            <h3 className="font-semibold text-slate-800">Select Page</h3>
+            <select
+              value={isAll ? '__all__' : activePage.id}
+              onChange={(e) => {
+                if (e.target.value === '__all__') {
+                  setApplyScope('all');
+                } else {
+                  setApplyScope('single');
+                  setActivePageId(e.target.value);
+                }
+              }}
+              aria-label="Select page to edit or reset"
+              className="w-full h-8 px-2 border border-slate-200 rounded-md bg-white text-slate-800"
+            >
+              {pages.map((p, idx) => (
+                <option key={p.id} value={p.id}>
+                  Page {idx + 1} ({formatUnitValue(p.widthPt, unit)} ×{' '}
+                  {formatUnitValue(p.heightPt, unit)})
+                </option>
+              ))}
+              {pages.length > 1 && (
+                <option value="__all__">All Pages ({pages.length} pages)</option>
+              )}
+            </select>
+          </section>
+
           {/* Page Dimensions */}
           <section className="space-y-2">
             <h3 className="font-semibold text-slate-800">Page Dimensions</h3>
@@ -66,12 +108,17 @@ export const InspectorPanel: React.FC = () => {
                 <span className="text-[11px] text-slate-500">Width ({unit})</span>
                 <input
                   type="number"
-                  step={unit === 'in' ? 0.25 : 5}
+                  step={unit === 'in' ? 0.25 : unit === 'px' ? 10 : 5}
                   value={toDisp(activePage.widthPt)}
                   onChange={(e) => {
                     const v = Number(e.target.value);
                     if (v > 0) {
-                      resizePage(activePage.id, unitToPt(v, unit), activePage.heightPt);
+                      resizePage(
+                        activePage.id,
+                        unitToPt(v, unit),
+                        activePage.heightPt,
+                        isAll
+                      );
                     }
                   }}
                   className="w-full h-8 px-2 border border-slate-200 rounded-md text-slate-900"
@@ -83,12 +130,17 @@ export const InspectorPanel: React.FC = () => {
                 </span>
                 <input
                   type="number"
-                  step={unit === 'in' ? 0.5 : 10}
+                  step={unit === 'in' ? 0.5 : unit === 'px' ? 20 : 10}
                   value={toDisp(activePage.heightPt)}
                   onChange={(e) => {
                     const v = Number(e.target.value);
                     if (v > 0) {
-                      resizePage(activePage.id, activePage.widthPt, unitToPt(v, unit));
+                      resizePage(
+                        activePage.id,
+                        activePage.widthPt,
+                        unitToPt(v, unit),
+                        isAll
+                      );
                     }
                   }}
                   className="w-full h-8 px-2 border border-blue-300 bg-blue-50/30 rounded-md text-slate-900 font-medium"
@@ -96,20 +148,35 @@ export const InspectorPanel: React.FC = () => {
               </label>
             </div>
 
-            {/* Quick Length Adjustments */}
+            {/* Quick Width & Length Adjustments */}
             <div className="grid grid-cols-2 gap-1.5 pt-1">
               <button
                 type="button"
                 onClick={() =>
                   resizePage(
                     activePage.id,
-                    activePage.widthPt,
-                    activePage.heightPt + unitToPt(50, 'mm')
+                    activePage.widthPt + unitToPt(nudgeAmt, unit),
+                    activePage.heightPt,
+                    isAll
                   )
                 }
                 className="py-1.5 px-2 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium cursor-pointer"
               >
-                +50 mm Longer
+                +{nudgeAmt} {unit} Wider
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  resizePage(
+                    activePage.id,
+                    activePage.widthPt - unitToPt(nudgeAmt, unit),
+                    activePage.heightPt,
+                    isAll
+                  )
+                }
+                className="py-1.5 px-2 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium cursor-pointer"
+              >
+                −{nudgeAmt} {unit} Narrower
               </button>
               <button
                 type="button"
@@ -117,55 +184,61 @@ export const InspectorPanel: React.FC = () => {
                   resizePage(
                     activePage.id,
                     activePage.widthPt,
-                    activePage.heightPt - unitToPt(50, 'mm')
+                    activePage.heightPt + unitToPt(nudgeAmt, unit),
+                    isAll
                   )
                 }
                 className="py-1.5 px-2 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium cursor-pointer"
               >
-                −50 mm Shorter
+                +{nudgeAmt} {unit} Longer
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  resizePage(
+                    activePage.id,
+                    activePage.widthPt,
+                    activePage.heightPt - unitToPt(nudgeAmt, unit),
+                    isAll
+                  )
+                }
+                className="py-1.5 px-2 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium cursor-pointer"
+              >
+                −{nudgeAmt} {unit} Shorter
               </button>
             </div>
 
+            {!isAll && (
+              <button
+                type="button"
+                onClick={() => fitPageLengthToContent(activePage.id)}
+                className="w-full py-1.5 px-2 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-700 font-medium flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <ArrowUpDown className="w-3.5 h-3.5" />
+                <span>Fit Page Length to Content</span>
+              </button>
+            )}
+
             <button
               type="button"
-              onClick={() => fitPageLengthToContent(activePage.id)}
-              className="w-full py-1.5 px-2 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-700 font-medium flex items-center justify-center gap-1.5 cursor-pointer"
+              onClick={() => {
+                resetPageSize(activePage.id, isAll);
+                pushToast(
+                  isAll
+                    ? `Returned all ${pages.length} pages to original size`
+                    : `Returned page to original size (${formatUnitValue(origW, unit)} × ${formatUnitValue(origH, unit)})`,
+                  'success'
+                );
+              }}
+              className="w-full py-1.5 px-2 rounded-md border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-medium flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <ArrowUpDown className="w-3.5 h-3.5" />
-              <span>Fit Page Length to Content</span>
+              <RotateCcw className="w-3 h-3" />
+              <span>
+                {isAll
+                  ? 'Return All Pages to Original Size'
+                  : `Return to Original (${formatUnitValue(origW, unit)} × ${formatUnitValue(origH, unit)})`}
+              </span>
             </button>
-
-            {pages.length > 1 && (
-              <button
-                type="button"
-                onClick={() =>
-                  resizePage(activePage.id, activePage.widthPt, activePage.heightPt, true)
-                }
-                className="w-full py-1.5 px-2 rounded-md border border-slate-200 hover:bg-slate-50 text-slate-700 font-medium cursor-pointer"
-              >
-                Apply Size to All {pages.length} Pages
-              </button>
-            )}
-
-            {activePage.source && (
-              <button
-                type="button"
-                onClick={() =>
-                  resizePage(
-                    activePage.id,
-                    activePage.source!.originalWidthPt,
-                    activePage.source!.originalHeightPt
-                  )
-                }
-                className="w-full py-1.5 px-2 rounded-md border border-slate-200 hover:bg-slate-50 text-slate-600 flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <RotateCcw className="w-3 h-3" />
-                <span>
-                  Reset PDF Size ({formatUnitValue(activePage.source.originalWidthPt, unit)} ×{' '}
-                  {formatUnitValue(activePage.source.originalHeightPt, unit)})
-                </span>
-              </button>
-            )}
           </section>
 
           <hr className="border-slate-100" />

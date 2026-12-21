@@ -1,4 +1,4 @@
-export type Unit = 'mm' | 'in' | 'pt';
+export type Unit = 'px' | 'mm' | 'in' | 'pt';
 
 export type RibbonTab = 'home' | 'insert' | 'layout' | 'edit-pdf';
 
@@ -113,6 +113,10 @@ export interface PageModel {
   source?: ImportedPageSource;
   widthPt: number;
   heightPt: number;
+  /** Original page width in pt (imported PDF size or initial blank preset size) */
+  originalWidthPt: number;
+  /** Original page height in pt (imported PDF size or initial blank preset size) */
+  originalHeightPt: number;
   rotation: 0 | 90 | 180 | 270;
   backgroundColor: string;
   margins: PageMargins;
@@ -144,3 +148,15 @@ export interface ToastMessage {
   message: string;
   tone: 'info' | 'success' | 'error';
 }
+
+export interface UiPreferences {
+  /** Root UI scale percentage (80..160, default 100) */
+  uiScale: number;
+  /** Stronger borders, darker text, and high-visibility focus rings */
+  highContrast: boolean;
+  /** Slightly heavier font weight across UI controls for easier reading */
+  boldUiText: boolean;
+  /** Always show text labels next to toolbar icons */
+  alwaysShowLabels: boolean;
+}
+

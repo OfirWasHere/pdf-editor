@@ -68,6 +68,8 @@ export async function loadPdfFile(
       },
       widthPt: viewport.width,
       heightPt: viewport.height,
+      originalWidthPt: viewport.width,
+      originalHeightPt: viewport.height,
       rotation: 0,
       backgroundColor: '#ffffff',
       margins: { top: 54, right: 54, bottom: 54, left: 54 },

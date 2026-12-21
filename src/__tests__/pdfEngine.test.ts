@@ -10,9 +10,11 @@ import { exportDocumentToPdf } from '../pdf/pdfExporter';
 import type { PageModel } from '../types/editor';
 
 describe('Unit & coordinate math', () => {
-  it('converts accurately between pt, mm, and inches', () => {
+  it('converts accurately between pt, px, mm, and inches', () => {
     expect(unitToPt(1, 'in')).toBeCloseTo(72, 4);
     expect(ptToUnit(72, 'in')).toBeCloseTo(1, 4);
+    expect(ptToUnit(72, 'px')).toBeCloseTo(96, 4);
+    expect(unitToPt(96, 'px')).toBeCloseTo(72, 4);
     expect(ptToUnit(595.28, 'mm')).toBeCloseTo(210, 1);
     expect(unitToPt(297, 'mm')).toBeCloseTo(841.89, 1);
   });
@@ -35,6 +37,8 @@ describe('PDF Exporter', () => {
         id: 'p1',
         widthPt: 595.28,
         heightPt: 1200, // Custom extended page length
+        originalWidthPt: 595.28,
+        originalHeightPt: 841.89,
         rotation: 0,
         backgroundColor: '#ffffff',
         margins: { top: 54, right: 54, bottom: 54, left: 54 },
@@ -120,6 +124,8 @@ describe('PDF Exporter', () => {
         },
         widthPt: 600,
         heightPt: 1150, // User extended page by 350pt!
+        originalWidthPt: 600,
+        originalHeightPt: 800,
         rotation: 0,
         backgroundColor: '#ffffff',
         margins: { top: 54, right: 54, bottom: 54, left: 54 },

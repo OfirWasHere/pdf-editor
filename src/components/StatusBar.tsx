@@ -23,6 +23,9 @@ export const StatusBar: React.FC<StatusBarProps> = ({ scrollContainerRef }) => {
   const showInspector = useEditorStore((s) => s.showInspector);
   const toggleThumbnails = useEditorStore((s) => s.toggleThumbnails);
   const toggleInspector = useEditorStore((s) => s.toggleInspector);
+  const setOptionsOpen = useEditorStore((s) => s.setOptionsOpen);
+  const uiScale = useEditorStore((s) => s.uiPrefs.uiScale);
+  const alwaysShowLabels = useEditorStore((s) => s.uiPrefs.alwaysShowLabels);
 
   const activeIdx = Math.max(
     0,
@@ -40,18 +43,19 @@ export const StatusBar: React.FC<StatusBarProps> = ({ scrollContainerRef }) => {
   };
 
   return (
-    <footer className="h-8 bg-white border-t border-slate-200 px-3 flex items-center justify-between text-[11px] text-slate-600 shrink-0 z-20">
+    <footer className="min-h-8 py-1 bg-white border-t border-slate-200 px-3 flex items-center justify-between gap-2 flex-wrap text-[11px] text-slate-600 shrink-0 z-20">
       {/* Left: Panels & Page Info */}
       <div className="flex items-center gap-2">
         <button
           type="button"
           onClick={toggleThumbnails}
           title="Toggle Pages sidebar"
-          className={`p-1 rounded hover:bg-slate-100 cursor-pointer ${
+          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-slate-100 cursor-pointer ${
             showThumbnails ? 'text-blue-600' : 'text-slate-400'
           }`}
         >
           <PanelLeft className="w-3.5 h-3.5" />
+          {alwaysShowLabels && <span>Pages</span>}
         </button>
 
         <span className="font-medium text-slate-700">
@@ -67,12 +71,21 @@ export const StatusBar: React.FC<StatusBarProps> = ({ scrollContainerRef }) => {
       </div>
 
       {/* Center hint */}
-      <div className="hidden lg:block text-slate-400">
+      <div className="hidden xl:block text-slate-400">
         Drag &amp; drop any PDF or image anywhere • Ctrl+S to Save PDF • Ctrl+Wheel to Zoom
       </div>
 
-      {/* Right: Zoom Controls & Inspector Toggle */}
+      {/* Right: UI Scale quick trigger, Zoom Controls & Inspector Toggle */}
       <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => setOptionsOpen(true)}
+          title="Open Display & Accessibility Options"
+          className="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium cursor-pointer"
+        >
+          UI {uiScale}%
+        </button>
+
         <button
           type="button"
           onClick={handleFitWidth}
@@ -80,7 +93,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({ scrollContainerRef }) => {
           className="px-1.5 py-0.5 rounded hover:bg-slate-100 text-slate-600 inline-flex items-center gap-1 cursor-pointer"
         >
           <Maximize className="w-3 h-3" />
-          <span className="hidden sm:inline">Fit</span>
+          <span className={alwaysShowLabels ? 'inline' : 'hidden sm:inline'}>Fit</span>
         </button>
 
         <button
@@ -127,11 +140,12 @@ export const StatusBar: React.FC<StatusBarProps> = ({ scrollContainerRef }) => {
           type="button"
           onClick={toggleInspector}
           title="Toggle Properties panel"
-          className={`p-1 rounded hover:bg-slate-100 cursor-pointer ${
+          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-slate-100 cursor-pointer ${
             showInspector ? 'text-blue-600' : 'text-slate-400'
           }`}
         >
           <PanelRight className="w-3.5 h-3.5" />
+          {alwaysShowLabels && <span>Properties</span>}
         </button>
       </div>
     </footer>

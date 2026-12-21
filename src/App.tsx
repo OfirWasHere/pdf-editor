@@ -1,4 +1,4 @@
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { TopBar } from './components/TopBar';
 import { Ribbon } from './components/Ribbon';
 import { PageThumbnails } from './components/PageThumbnails';
@@ -6,12 +6,23 @@ import { CanvasWorkspace } from './components/CanvasWorkspace';
 import { InspectorPanel } from './components/InspectorPanel';
 import { StatusBar } from './components/StatusBar';
 import { ToastContainer } from './components/ToastContainer';
+import { OptionsModal } from './components/OptionsModal';
 import { useEditorStore } from './store/useEditorStore';
 
 export const App: React.FC = () => {
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const pageNodesRef = useRef<Map<string, HTMLDivElement>>(new Map());
   const setActivePageId = useEditorStore((s) => s.setActivePageId);
+  const uiPrefs = useEditorStore((s) => s.uiPrefs);
+
+  // Sync UI scale & accessibility flags to <html> so all rem-based UI chrome scales cleanly
+  // without distorting physical PDF page dimensions or export coordinates
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.fontSize = `${(16 * uiPrefs.uiScale) / 100}px`;
+    root.dataset.highContrast = String(uiPrefs.highContrast);
+    root.dataset.boldUi = String(uiPrefs.boldUiText);
+  }, [uiPrefs.uiScale, uiPrefs.highContrast, uiPrefs.boldUiText]);
 
   const registerPageNode = useCallback((pageId: string, node: HTMLDivElement | null) => {
     if (node) {
@@ -46,6 +57,7 @@ export const App: React.FC = () => {
 
       <StatusBar scrollContainerRef={scrollContainerRef} />
       <ToastContainer />
+      <OptionsModal />
     </div>
   );
 };

@@ -23,7 +23,6 @@ import {
   Trash2,
   Type,
   Underline,
-  Maximize2,
   RectangleVertical,
   RectangleHorizontal,
 } from 'lucide-react';
@@ -33,9 +32,11 @@ import {
   type FontFamilyKey,
   type RibbonTab,
   type ToolMode,
+  type Unit,
 } from '../types/editor';
 import { ptToUnit, unitToPt } from '../utils/units';
 import { createImageElementFromFile } from '../utils/fileActions';
+import { PageSizeMenu } from './PageSizeMenu';
 
 const TABS: Array<{ id: RibbonTab; label: string; accent?: string }> = [
   { id: 'home', label: 'Home' },
@@ -66,6 +67,7 @@ export const Ribbon: React.FC = () => {
   const setHighlightColor = useEditorStore((s) => s.setHighlightColor);
 
   const unit = useEditorStore((s) => s.unit);
+  const setUnit = useEditorStore((s) => s.setUnit);
   const showMargins = useEditorStore((s) => s.showMargins);
   const toggleMargins = useEditorStore((s) => s.toggleMargins);
 
@@ -74,6 +76,7 @@ export const Ribbon: React.FC = () => {
   const deletePage = useEditorStore((s) => s.deletePage);
   const rotatePage = useEditorStore((s) => s.rotatePage);
   const resizePage = useEditorStore((s) => s.resizePage);
+  const resetPageSize = useEditorStore((s) => s.resetPageSize);
   const fitPageLengthToContent = useEditorStore((s) => s.fitPageLengthToContent);
   const setPageBackground = useEditorStore((s) => s.setPageBackground);
   const addElement = useEditorStore((s) => s.addElement);
@@ -117,11 +120,15 @@ export const Ribbon: React.FC = () => {
   };
 
   const widthDisplay = activePage
-    ? Math.round(ptToUnit(activePage.widthPt, unit) * 10) / 10
-    : 210;
+    ? unit === 'px' || unit === 'pt'
+      ? Math.round(ptToUnit(activePage.widthPt, unit))
+      : Math.round(ptToUnit(activePage.widthPt, unit) * 10) / 10
+    : 794;
   const heightDisplay = activePage
-    ? Math.round(ptToUnit(activePage.heightPt, unit) * 10) / 10
-    : 297;
+    ? unit === 'px' || unit === 'pt'
+      ? Math.round(ptToUnit(activePage.heightPt, unit))
+      : Math.round(ptToUnit(activePage.heightPt, unit) * 10) / 10
+    : 1123;
 
   return (
     <div className="bg-white border-b border-slate-200 shrink-0 z-20 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
@@ -422,9 +429,9 @@ export const Ribbon: React.FC = () => {
 
         {activeTab === 'layout' && activePage && (
           <>
-            {/* Page Presets */}
+            {/* Page Size Menu & Presets */}
             <div className="flex items-center gap-1.5 pr-2 border-r border-slate-200">
-              <span className="text-[11px] font-medium text-slate-500">Preset</span>
+              <PageSizeMenu buttonLabel="Page Size" />
               <select
                 aria-label="Page size preset"
                 value={
@@ -456,10 +463,10 @@ export const Ribbon: React.FC = () => {
             {/* Custom Width & Page Length */}
             <div className="flex items-center gap-1.5 pr-2 border-r border-slate-200">
               <label className="flex items-center gap-1 text-xs text-slate-600">
-                <span>W</span>
+                <span className="font-medium">Width</span>
                 <input
                   type="number"
-                  step={unit === 'in' ? 0.25 : 5}
+                  step={unit === 'in' ? 0.25 : unit === 'px' ? 10 : 5}
                   value={widthDisplay}
                   onChange={(e) => {
                     const v = Number(e.target.value);
@@ -480,7 +487,7 @@ export const Ribbon: React.FC = () => {
                 <span className="font-semibold text-blue-700">Length</span>
                 <input
                   type="number"
-                  step={unit === 'in' ? 0.5 : 10}
+                  step={unit === 'in' ? 0.5 : unit === 'px' ? 20 : 10}
                   value={heightDisplay}
                   onChange={(e) => {
                     const v = Number(e.target.value);
@@ -495,8 +502,19 @@ export const Ribbon: React.FC = () => {
                   }}
                   className="w-16 h-7 px-1.5 text-xs border border-blue-300 rounded-md bg-blue-50/40 text-slate-900 font-medium"
                 />
-                <span className="text-[11px] text-slate-400">{unit}</span>
               </label>
+
+              <select
+                aria-label="Dimension unit"
+                value={unit}
+                onChange={(e) => setUnit(e.target.value as Unit)}
+                className="h-7 px-1 text-[11px] font-medium border border-slate-200 rounded-md bg-slate-50 text-slate-700"
+              >
+                <option value="px">px</option>
+                <option value="mm">mm</option>
+                <option value="in">in</option>
+                <option value="pt">pt</option>
+              </select>
 
               <label className="inline-flex items-center gap-1 text-[11px] text-slate-600 ml-1 cursor-pointer select-none">
                 <input
@@ -505,11 +523,11 @@ export const Ribbon: React.FC = () => {
                   onChange={(e) => setApplyToAll(e.target.checked)}
                   className="rounded border-slate-300"
                 />
-                <span>All pages</span>
+                <span>All</span>
               </label>
             </div>
 
-            {/* Orientation & Fit Length */}
+            {/* Orientation, Fit Length & Return to Original */}
             <div className="flex items-center gap-1 pr-2 border-r border-slate-200">
               <button
                 type="button"
@@ -553,6 +571,23 @@ export const Ribbon: React.FC = () => {
               >
                 <ArrowUpDown className="w-3.5 h-3.5" />
                 <span>Fit Length</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  resetPageSize(activePage.id, applyToAll);
+                  pushToast(
+                    applyToAll
+                      ? 'Returned all pages to original size'
+                      : 'Returned page to original size',
+                    'success'
+                  );
+                }}
+                title="Return page to original size"
+                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-xs font-medium text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Original Size</span>
               </button>
             </div>
 
@@ -705,19 +740,7 @@ export const Ribbon: React.FC = () => {
                 <PenTool className="w-3.5 h-3.5" />
                 <span>Sign / Freehand</span>
               </button>
-              {activePage && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    resizePage(activePage.id, activePage.widthPt, activePage.heightPt + 150)
-                  }
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
-                  title="Extend current page length by +53mm"
-                >
-                  <Maximize2 className="w-3.5 h-3.5 text-blue-600" />
-                  <span>Extend Page</span>
-                </button>
-              )}
+              {activePage && <PageSizeMenu buttonLabel="Page Size & Length" />}
             </div>
           </>
         )}

@@ -12,12 +12,49 @@ import {
   type TextElement,
   type ToastMessage,
   type ToolMode,
+  type UiPreferences,
   type Unit,
 } from '../types/editor';
 import { clamp, createId } from '../utils/units';
 import { clearUnusedSources } from '../pdf/pdfLoader';
 
 const MAX_HISTORY = 60;
+const UI_PREFS_STORAGE_KEY = 'pdf-studio-ui-prefs-v1';
+
+export const DEFAULT_UI_PREFS: UiPreferences = {
+  uiScale: 100,
+  highContrast: false,
+  boldUiText: false,
+  alwaysShowLabels: false,
+};
+
+function loadUiPrefs(): UiPreferences {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return { ...DEFAULT_UI_PREFS };
+  }
+  try {
+    const raw = window.localStorage.getItem(UI_PREFS_STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_UI_PREFS };
+    const parsed = JSON.parse(raw) as Partial<UiPreferences>;
+    return {
+      uiScale: clamp(Number(parsed.uiScale) || 100, 80, 160),
+      highContrast: Boolean(parsed.highContrast),
+      boldUiText: Boolean(parsed.boldUiText),
+      alwaysShowLabels: Boolean(parsed.alwaysShowLabels),
+    };
+  } catch {
+    return { ...DEFAULT_UI_PREFS };
+  }
+}
+
+function saveUiPrefs(prefs: UiPreferences): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(UI_PREFS_STORAGE_KEY, JSON.stringify(prefs));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 export function createBlankPage(
   widthPt = PAGE_PRESETS[0].widthPt,
@@ -54,7 +91,7 @@ export function createBlankPage(
           width: widthPt - margins.left - margins.right,
           height: 120,
           opacity: 1,
-          text: 'Double-click here to start typing like Microsoft Word, or drag and drop any PDF anywhere on this window to edit it.\n\nTip: Drag the bottom edge of any page to make it longer or shorter, or use the Page Layout tab for exact dimensions.',
+          text: 'Click anywhere on this text to start typing right away like Microsoft Word, or drag and drop any PDF anywhere on this window to edit it.\n\nTip: Drag the right or bottom edge of any page to change its width or length, or open the Page Size menu for exact pixel/mm/in dimensions.',
           fontFamily: 'helvetica',
           fontSize: 12,
           bold: false,
@@ -72,6 +109,8 @@ export function createBlankPage(
     id: createId('page'),
     widthPt,
     heightPt,
+    originalWidthPt: widthPt,
+    originalHeightPt: heightPt,
     rotation: 0,
     backgroundColor: '#ffffff',
     margins,
@@ -112,6 +151,8 @@ interface EditorState {
   showMargins: boolean;
   showThumbnails: boolean;
   showInspector: boolean;
+  uiPrefs: UiPreferences;
+  optionsOpen: boolean;
 
   textDefaults: TextDefaults;
   drawColor: string;
@@ -142,6 +183,10 @@ interface EditorState {
   toggleMargins: () => void;
   toggleThumbnails: () => void;
   toggleInspector: () => void;
+  setOptionsOpen: (open: boolean) => void;
+  updateUiPrefs: (patch: Partial<UiPreferences>) => void;
+  applySeniorMode: () => void;
+  resetUiPrefs: () => void;
   updateTextDefaults: (patch: Partial<TextDefaults>) => void;
   setDrawColor: (color: string) => void;
   setDrawWidth: (width: number) => void;
@@ -160,6 +205,7 @@ interface EditorState {
     applyToAll?: boolean,
     recordHistory?: boolean
   ) => void;
+  resetPageSize: (pageId: string, applyToAll?: boolean) => void;
   commitHistorySnapshot: (snapshot: DocumentSnapshot) => void;
   fitPageLengthToContent: (pageId: string) => void;
   setPageBackground: (pageId: string, color: string, applyToAll?: boolean) => void;
@@ -222,10 +268,12 @@ export const useEditorStore = create<EditorState>((set, get) => {
     activeTab: 'home',
     activeTool: 'select',
     zoom: 0.9,
-    unit: 'mm',
+    unit: 'px',
     showMargins: true,
     showThumbnails: true,
     showInspector: true,
+    uiPrefs: loadUiPrefs(),
+    optionsOpen: false,
 
     textDefaults: {
       fontFamily: 'helvetica',
@@ -315,6 +363,47 @@ export const useEditorStore = create<EditorState>((set, get) => {
     toggleMargins: () => set((s) => ({ showMargins: !s.showMargins })),
     toggleThumbnails: () => set((s) => ({ showThumbnails: !s.showThumbnails })),
     toggleInspector: () => set((s) => ({ showInspector: !s.showInspector })),
+
+    setOptionsOpen: (optionsOpen) => set({ optionsOpen }),
+
+    updateUiPrefs: (patch) =>
+      set((state) => {
+        const next: UiPreferences = {
+          ...state.uiPrefs,
+          ...patch,
+          uiScale: clamp(
+            Math.round((patch.uiScale ?? state.uiPrefs.uiScale) / 5) * 5,
+            80,
+            160
+          ),
+        };
+        saveUiPrefs(next);
+        return { uiPrefs: next };
+      }),
+
+    applySeniorMode: () =>
+      set((state) => {
+        const next: UiPreferences = {
+          uiScale: 135,
+          highContrast: true,
+          boldUiText: true,
+          alwaysShowLabels: true,
+        };
+        saveUiPrefs(next);
+        return {
+          uiPrefs: next,
+          textDefaults: {
+            ...state.textDefaults,
+            fontSize: Math.max(state.textDefaults.fontSize, 16),
+          },
+        };
+      }),
+
+    resetUiPrefs: () => {
+      const next = { ...DEFAULT_UI_PREFS };
+      saveUiPrefs(next);
+      set({ uiPrefs: next });
+    },
 
     updateTextDefaults: (patch) =>
       set((state) => {
@@ -446,7 +535,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
 
     resizePage: (pageId, widthPt, heightPt, applyToAll = false, recordHistory = true) =>
       set((state) => {
-        const w = clamp(Math.round(widthPt * 100) / 100, 144, 2880);
+        const w = clamp(Math.round(widthPt * 100) / 100, 144, 4000);
         const h = clamp(Math.round(heightPt * 100) / 100, 144, 6000);
         return {
           ...(recordHistory ? pushHistory(state) : {}),
@@ -455,6 +544,22 @@ export const useEditorStore = create<EditorState>((set, get) => {
           ),
         };
       }),
+
+    resetPageSize: (pageId, applyToAll = false) =>
+      set((state) => ({
+        ...pushHistory(state),
+        pages: state.pages.map((p) => {
+          if (!applyToAll && p.id !== pageId) return p;
+          const origW = p.source?.originalWidthPt ?? p.originalWidthPt ?? PAGE_PRESETS[0].widthPt;
+          const origH = p.source?.originalHeightPt ?? p.originalHeightPt ?? PAGE_PRESETS[0].heightPt;
+          return {
+            ...p,
+            widthPt: origW,
+            heightPt: origH,
+            rotation: 0,
+          };
+        }),
+      })),
 
     commitHistorySnapshot: (snapshot) =>
       set((state) => ({
