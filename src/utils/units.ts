@@ -71,7 +71,11 @@ export function hexToRgbNormalized(hex: string): { r: number; g: number; b: numb
   };
 }
 
-export function cssFontFamily(key: FontFamilyKey, originalFontName?: string): string {
+export function cssFontFamily(
+  key: FontFamilyKey,
+  originalFontName?: string,
+  originalCssFont?: string
+): string {
   let fallback: string;
   switch (key) {
     case 'times':
@@ -82,17 +86,20 @@ export function cssFontFamily(key: FontFamilyKey, originalFontName?: string): st
       break;
     case 'helvetica':
     default:
-      fallback = 'Inter, "Segoe UI", Arial, Helvetica, sans-serif';
+      fallback = 'Arial, "Segoe UI", Inter, Helvetica, sans-serif';
       break;
   }
 
+  const parts: string[] = [];
   if (originalFontName && originalFontName.trim()) {
     const clean = originalFontName.replace(/["']/g, '').trim();
-    if (clean) {
-      return `"${clean}", ${fallback}`;
-    }
+    if (clean) parts.push(`"${clean}"`);
   }
-  return fallback;
+  if (originalCssFont && originalCssFont.trim()) {
+    parts.push(originalCssFont.trim());
+  }
+  parts.push(fallback);
+  return parts.join(', ');
 }
 
 let idCounter = 0;

@@ -8,7 +8,12 @@ import {
   unitToPt,
 } from '../utils/units';
 import { exportDocumentToPdf } from '../pdf/pdfExporter';
-import { parsePdfFontDescriptor } from '../pdf/pdfLoader';
+import {
+  detectTextDirection,
+  isListMarkerText,
+  normalizePdfText,
+  parsePdfFontDescriptor,
+} from '../pdf/pdfLoader';
 import type { PageModel } from '../types/editor';
 
 describe('Unit & coordinate math', () => {
@@ -91,6 +96,18 @@ describe('Unit & coordinate math', () => {
     });
 
     expect(cssFontFamily('times', 'Georgia')).toContain('"Georgia"');
+  });
+
+  it('normalizes Symbol/PUA bullets, recognizes list markers, and detects Hebrew RTL', () => {
+    expect(normalizePdfText('\uF0B7 item', 'Symbol')).toBe('• item');
+    expect(normalizePdfText('l', 'Wingdings')).toBe('•');
+    expect(isListMarkerText('•')).toBe(true);
+    expect(isListMarkerText('1.')).toBe(true);
+    expect(isListMarkerText('12)')).toBe(true);
+    expect(isListMarkerText('א.')).toBe(true);
+    expect(isListMarkerText('Regular paragraph text')).toBe(false);
+    expect(detectTextDirection('שלום עולם')).toBe('rtl');
+    expect(detectTextDirection('Hello world')).toBe('ltr');
   });
 });
 

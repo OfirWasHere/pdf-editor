@@ -46,7 +46,8 @@ src/
 ├── types/
 │   └── editor.ts               # Core types: PageModel, PageElement union, DetectedTextBlock, PAGE_PRESETS
 ├── utils/
-│   ├── units.ts                # pt/mm/in/px math, PT_TO_PX (96/72), editorRectToPdfRect, hexToRgbNormalized
+│   ├── units.ts                # pt/mm/in/px math, PT_TO_PX (96/72), editorRectToPdfRect, hexToRgbNormalized, cssFontFamily
+│   ├── webFonts.ts             # Lazy Google Fonts loader when imported PDFs use web fonts (Heebo, Assistant, Rubik, Open Sans, etc.)
 │   └── fileActions.ts          # Browser file open/merge/image-insert/download-PDF orchestration
 ├── pdf/
 │   ├── pdfLoader.ts            # pdfjs-dist worker setup, out-of-store binary cache, lazy canvas renderer, text block extractor
@@ -91,8 +92,9 @@ src/
 
 ### D. Acrobat-Style & Word-Style Instant Text Editing (With Original Font & Color Preservation)
 - **User text boxes:** Single-clicking a `TextElement` (pointer release with `< 3px` drag distance) immediately enters inline `<textarea>` editing (`setEditingElementId`), just like Microsoft Word. Both the static preview and `<textarea>` explicitly apply `cssFontFamily(el.fontFamily, el.originalFontName)`, `fontSize`, `fontWeight`, `fontStyle`, `lineHeight`, and `color` so editing never shifts the font. Dragging `> 3px` or grabbing the top blue `Move` pill moves the text box cleanly.
-- **Imported PDF text:** `extractPageTextBlocks()` awaits `page.getOperatorList()` (also scanning for `OPS.setTextRenderingMode === 2` faux-bold), then **asynchronously awaits** every unique font via `resolveCommonFontObj()` (`page.commonObjs.get(fontName, callback)`) so Web Worker font resolution never races. `parsePdfFontDescriptor()` extracts clean `originalFontName`, numeric `fontWeight` (`400`–`800`), `bold`, and `italic`, and also detects double-struck duplicate-text faux-bold.
-- When clicking a detected PDF text block in `PageView.tsx`, `sampleBlockStyleFromCanvas()` samples the block's exact original background color, text ink color, **and median horizontal glyph stem thickness** (so even metadata-stripped bold fonts stay bold!) directly from the rendered `<canvas>` and passes them to `replacePdfTextBlock()`.
+- **Imported PDF text (PDF-Editor-First Fidelity):** `extractPageTextBlocks()` awaits `page.getOperatorList()` (scanning for `OPS.setTextRenderingMode === 2` faux-bold), awaits every unique font via `resolveCommonFontObj()`, parses real descriptors (`originalFontName`, `originalCssFont`, `fontWeight`, `bold`, `italic`), normalizes Word/Symbol PUA bullets (`\uF0B7` → `•`), detects RTL (Hebrew/Arabic) lines and sorts RTL spans right-to-left, and keeps standalone list markers (`•`, `1.`, `2.`, `א.`) separated across tab gaps so editing list items never erases or corrupts list markers.
+- **Tight Whiteout Mask (`originalMask`) & Auto-Revert:** `replacePdfTextBlock()` stores `originalMask` equal to the exact original PDF block bounds; both `PageView.tsx` and `pdfExporter.ts` paint the whiteout mask strictly inside `originalMask` so adjacent bullets, numbers, and borders stay untouched. For RTL text, the editable box anchors its right edge and expands leftward. Clicking away without editing text or style automatically reverts the block to the original untouched PDF vectors.
+- **Unicode / Hebrew / Bullet Export:** `pdfExporter.ts` renders non-WinAnsi text (Hebrew, Arabic, bullets `•`, or preserved custom PDF fonts) via a 3x HiDPI offscreen canvas PNG fallback in browser exports so exported `.pdf` files preserve RTL, bullets, and font style instead of `?` fallbacks.
 - `originalFontName` is displayed in the Ribbon/Inspector font selector as `Original (<FontName>)` and is preserved across all text, size, bold, italic, and color edits — it is ONLY cleared when the user explicitly selects a different font family.
 - Deleting a replacement element (or undoing) removes its `replacedBlockId` so the original PDF text becomes visible/clickable again.
 

@@ -65,6 +65,8 @@ export interface TextElement extends BaseElement {
   fontFamily: FontFamilyKey;
   /** Original font name detected from an imported PDF (preserved until user explicitly changes font) */
   originalFontName?: string;
+  /** Exact CSS font stack reported by pdf.js systemFontInfo (when available) */
+  originalCssFont?: string;
   fontSize: number; // pt
   bold: boolean;
   /** Optional fine-grained CSS weight (400..900) preserved from original PDF font */
@@ -74,9 +76,17 @@ export interface TextElement extends BaseElement {
   color: string; // hex e.g. #111827
   backgroundColor: string; // hex or 'transparent'
   align: TextAlign;
+  /** Text direction for proper Hebrew/Arabic RTL & LTR punctuation/list ordering */
+  direction?: 'ltr' | 'rtl';
   lineHeight: number; // multiplier e.g. 1.35
   /** True when masking original PDF text underneath in Acrobat-style editing */
   isPdfReplacement?: boolean;
+  /** Exact original PDF text bounds (in page pt) so whiteout never erases adjacent bullets/numbers */
+  originalMask?: { x: number; y: number; width: number; height: number };
+  /** Original extracted text before editing (used to auto-revert if user clicks away without changes) */
+  originalText?: string;
+  /** True once user explicitly changed style (font, size, bold, color, etc.) on a PDF replacement */
+  styleModified?: boolean;
   /** ID of the DetectedTextBlock replaced by this element */
   replacedBlockId?: string;
 }
@@ -140,10 +150,13 @@ export interface DetectedTextBlock {
   fontFamily: FontFamilyKey;
   /** Clean real font family extracted from PDF font descriptor (e.g. "Calibri", "Georgia") */
   originalFontName?: string;
+  /** Exact CSS font stack reported by pdf.js systemFontInfo (when available) */
+  originalCssFont?: string;
   bold: boolean;
   /** Fine-grained weight detected from PDF font (400..900) */
   fontWeight?: number;
   italic: boolean;
+  direction: 'ltr' | 'rtl';
 }
 
 export interface DocumentSnapshot {

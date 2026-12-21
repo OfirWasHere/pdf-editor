@@ -64,6 +64,7 @@ describe('useEditorStore', () => {
         originalFontName: 'Georgia',
         bold: true,
         italic: false,
+        direction: 'ltr',
       },
       { textColor: '#1e3a8a', backgroundColor: '#f8fafc' }
     );
@@ -79,6 +80,7 @@ describe('useEditorStore', () => {
       expect(added.color).toBe('#1e3a8a');
       expect(added.backgroundColor).toBe('#f8fafc');
       expect(added.isPdfReplacement).toBe(true);
+      expect(added.originalMask).toEqual({ x: 100, y: 200, width: 160, height: 18 });
     }
 
     // Changing text or size or color must NOT overwrite originalFontName
@@ -102,6 +104,38 @@ describe('useEditorStore', () => {
 
     useEditorStore.getState().deleteSelectedElement();
     expect(useEditorStore.getState().pages[0].replacedBlockIds).not.toContain('blk_1');
+  });
+
+  it('auto-reverts an unmodified PDF text replacement when deselected and keeps RTL right-aligned', () => {
+    const s = useEditorStore.getState();
+    const pageId = s.pages[0].id;
+    s.replacePdfTextBlock(pageId, {
+      id: 'blk_rtl',
+      text: 'פריט ראשון ברשימה',
+      x: 320,
+      y: 150,
+      width: 180,
+      height: 16,
+      fontSize: 12,
+      fontFamily: 'helvetica',
+      originalFontName: 'David',
+      bold: false,
+      italic: false,
+      direction: 'rtl',
+    });
+
+    const el = useEditorStore.getState().pages[0].elements.find((e) => e.type === 'text' && e.replacedBlockId === 'blk_rtl');
+    expect(el?.type).toBe('text');
+    if (el?.type === 'text') {
+      expect(el.direction).toBe('rtl');
+      expect(el.align).toBe('right');
+      // RTL box must keep its right edge anchored so it never covers bullets/numbers on the right!
+      expect(el.x + el.width).toBeCloseTo(320 + 180, 1);
+    }
+
+    // Deselecting without changing text or style restores the untouched original PDF block
+    useEditorStore.getState().selectElement(pageId, null);
+    expect(useEditorStore.getState().pages[0].replacedBlockIds).not.toContain('blk_rtl');
   });
 
   it('supports UI scale clamping, Easy Reading (Senior Mode), and resetting UI prefs', () => {

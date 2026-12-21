@@ -16,6 +16,7 @@ import {
   type Unit,
 } from '../types/editor';
 import { clamp, createId } from '../utils/units';
+import { ensureWebFontLoaded } from '../utils/webFonts';
 import { clearUnusedSources } from '../pdf/pdfLoader';
 
 const MAX_HISTORY = 60;
@@ -350,11 +351,43 @@ export const useEditorStore = create<EditorState>((set, get) => {
     setActivePageId: (activePageId) => set({ activePageId }),
 
     selectElement: (pageId, elementId) =>
-      set((state) => ({
-        activePageId: pageId,
-        selectedElementId: elementId,
-        editingElementId: elementId === state.editingElementId ? state.editingElementId : null,
-      })),
+      set((state) => {
+        // If deselecting an untouched PDF text replacement, discard it cleanly so original PDF vectors stay pristine!
+        const prevSelectedId = state.selectedElementId;
+        let nextPages = state.pages;
+        if (prevSelectedId && prevSelectedId !== elementId) {
+          let changed = false;
+          const cleaned = state.pages.map((p) => {
+            const target = p.elements.find((e) => e.id === prevSelectedId);
+            if (
+              target &&
+              target.type === 'text' &&
+              target.isPdfReplacement &&
+              !target.styleModified &&
+              target.originalText !== undefined &&
+              target.text === target.originalText
+            ) {
+              changed = true;
+              return {
+                ...p,
+                elements: p.elements.filter((e) => e.id !== prevSelectedId),
+                replacedBlockIds: target.replacedBlockId
+                  ? p.replacedBlockIds.filter((id) => id !== target.replacedBlockId)
+                  : p.replacedBlockIds,
+              };
+            }
+            return p;
+          });
+          if (changed) nextPages = cleaned;
+        }
+
+        return {
+          pages: nextPages,
+          activePageId: pageId,
+          selectedElementId: elementId,
+          editingElementId: elementId === state.editingElementId ? state.editingElementId : null,
+        };
+      }),
 
     setEditingElementId: (editingElementId) => set({ editingElementId }),
 
@@ -426,10 +459,11 @@ export const useEditorStore = create<EditorState>((set, get) => {
         if (!target || target.type !== 'text') {
           return { textDefaults: nextDefaults };
         }
-        const elementPatch: Partial<TextElement> = { ...patch };
+        const elementPatch: Partial<TextElement> = { ...patch, styleModified: true };
         // Only clear an element's preserved original PDF font when the user explicitly selects a new font family!
         if ('fontFamily' in patch) {
           elementPatch.originalFontName = undefined;
+          elementPatch.originalCssFont = undefined;
         }
         // Keep numeric fontWeight synced when user explicitly toggles Bold
         if ('bold' in patch) {
@@ -710,8 +744,25 @@ export const useEditorStore = create<EditorState>((set, get) => {
 
     replacePdfTextBlock: (pageId, block, sampledStyle) =>
       set((state) => {
+        ensureWebFontLoaded(block.originalFontName);
         const targetPage = state.pages.find((p) => p.id === pageId);
-        const maxAvailWidth = targetPage ? Math.max(48, targetPage.widthPt - block.x - 8) : block.width + 24;
+        const pageW = targetPage?.widthPt ?? 600;
+        const isRtl = block.direction === 'rtl';
+
+        // Give modest width room without pushing across adjacent list bullets/numbers!
+        // For RTL, keep the RIGHT edge anchored and expand leftward; for LTR, keep LEFT edge anchored.
+        const extraW = Math.min(28, Math.max(10, block.width * 0.08));
+        const desiredWidth = Math.max(block.width + extraW, 24);
+        let boxX = block.x;
+        let boxWidth = desiredWidth;
+        if (isRtl) {
+          const rightEdge = block.x + block.width;
+          boxX = Math.max(8, rightEdge - desiredWidth);
+          boxWidth = Math.max(block.width, rightEdge - boxX);
+        } else {
+          boxWidth = Math.min(Math.max(block.width, pageW - block.x - 8), desiredWidth);
+        }
+
         const metaWeight = block.fontWeight ?? (block.bold ? 700 : 400);
         const finalWeight = Math.max(metaWeight, sampledStyle?.visualWeight ?? 400);
         const finalBold = block.bold || Boolean(sampledStyle?.visualBold) || finalWeight >= 600;
@@ -719,14 +770,16 @@ export const useEditorStore = create<EditorState>((set, get) => {
         const el: TextElement = {
           id: createId('el'),
           type: 'text',
-          x: block.x,
+          x: boxX,
           y: block.y,
-          width: Math.min(maxAvailWidth, Math.max(block.width + 24, block.width * 1.12, 48)),
-          height: Math.max(block.height + 4, block.fontSize * 1.4),
+          width: boxWidth,
+          height: Math.max(block.height + 2, block.fontSize * 1.3),
           opacity: 1,
           text: block.text,
+          originalText: block.text,
           fontFamily: block.fontFamily,
           originalFontName: block.originalFontName,
+          originalCssFont: block.originalCssFont,
           fontSize: clamp(Math.round(block.fontSize * 10) / 10, 6, 144),
           bold: finalBold,
           fontWeight: finalWeight,
@@ -734,9 +787,16 @@ export const useEditorStore = create<EditorState>((set, get) => {
           underline: false,
           color: sampledStyle?.textColor ?? '#0f172a',
           backgroundColor: sampledStyle?.backgroundColor ?? '#ffffff',
-          align: 'left',
-          lineHeight: 1.2,
+          align: isRtl ? 'right' : 'left',
+          direction: block.direction,
+          lineHeight: 1.15,
           isPdfReplacement: true,
+          originalMask: {
+            x: block.x,
+            y: block.y,
+            width: block.width,
+            height: block.height,
+          },
           replacedBlockId: block.id,
         };
         return {

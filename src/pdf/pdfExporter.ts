@@ -14,7 +14,7 @@ import type {
   ShapeElement,
   TextElement,
 } from '../types/editor';
-import { editorRectToPdfRect, hexToRgbNormalized } from '../utils/units';
+import { cssFontFamily, editorRectToPdfRect, hexToRgbNormalized } from '../utils/units';
 import { getSourcePdfBytes } from './pdfLoader';
 
 type FontCache = Record<string, PDFFont>;
@@ -127,6 +127,96 @@ function dataUrlToBytes(dataUrl: string): Uint8Array {
   return bytes;
 }
 
+function canFontEncodeText(text: string, font: PDFFont): boolean {
+  try {
+    font.encodeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Render non-WinAnsi text (e.g. Hebrew, Arabic, Unicode bullets "•", custom web/system fonts)
+ * onto a crisp 3x HiDPI offscreen canvas PNG so exported PDFs preserve exact font, RTL, weight, and glyphs.
+ */
+function rasterizeUnicodeTextToPngBytes(el: TextElement): Uint8Array | null {
+  if (typeof document === 'undefined') return null;
+  const scale = 3;
+  const pxPerPt = 96 / 72;
+  const widthPx = Math.max(8, Math.ceil(el.width * pxPerPt * scale));
+  const heightPx = Math.max(8, Math.ceil(el.height * pxPerPt * scale));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = widthPx;
+  canvas.height = heightPx;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  ctx.clearRect(0, 0, widthPx, heightPx);
+  ctx.scale(scale, scale);
+
+  const fontSizePx = el.fontSize * pxPerPt;
+  const weight = el.fontWeight ?? (el.bold ? 700 : 400);
+  const style = el.italic ? 'italic' : 'normal';
+  const family = cssFontFamily(el.fontFamily, el.originalFontName, el.originalCssFont);
+
+  ctx.font = `${style} ${weight} ${fontSizePx}px ${family}`;
+  ctx.fillStyle = el.color;
+  ctx.textBaseline = 'top';
+  ctx.direction = el.direction ?? 'inherit';
+  ctx.textAlign = el.align;
+
+  const boxWidthPx = el.width * pxPerPt;
+  const padX = el.isPdfReplacement ? 0 : 4 * pxPerPt;
+  const padTop = el.isPdfReplacement ? 0 : 4 * pxPerPt;
+  const maxLineWidth = Math.max(10, boxWidthPx - padX * 2);
+  const lineStepPx = fontSizePx * (el.lineHeight || 1.2);
+
+  // Word-wrap paragraphs using browser canvas metrics
+  const wrappedLines: string[] = [];
+  for (const para of el.text.replace(/\r\n/g, '\n').split('\n')) {
+    if (!para) {
+      wrappedLines.push('');
+      continue;
+    }
+    const words = para.split(' ');
+    let cur = '';
+    for (const word of words) {
+      const cand = cur ? `${cur} ${word}` : word;
+      if (ctx.measureText(cand).width <= maxLineWidth || !cur) {
+        cur = cand;
+      } else {
+        wrappedLines.push(cur);
+        cur = word;
+      }
+    }
+    if (cur) wrappedLines.push(cur);
+  }
+
+  let drawX = padX;
+  if (el.align === 'center') drawX = boxWidthPx / 2;
+  else if (el.align === 'right') drawX = boxWidthPx - padX;
+
+  for (let i = 0; i < wrappedLines.length; i += 1) {
+    const line = wrappedLines[i];
+    if (!line) continue;
+    const drawY = padTop + i * lineStepPx;
+    ctx.fillText(line, drawX, drawY);
+
+    if (el.underline) {
+      const m = ctx.measureText(line);
+      let ux = drawX;
+      if (el.align === 'center') ux = drawX - m.width / 2;
+      else if (el.align === 'right') ux = drawX - m.width;
+      ctx.fillRect(ux, drawY + fontSizePx * 0.96, m.width, Math.max(1, fontSizePx * 0.06));
+    }
+  }
+
+  const dataUrl = canvas.toDataURL('image/png');
+  return dataUrlToBytes(dataUrl);
+}
+
 async function drawTextElement(
   pdfPage: PDFPage,
   doc: PDFDocument,
@@ -136,15 +226,23 @@ async function drawTextElement(
 ): Promise<void> {
   const rect = editorRectToPdfRect(el.x, el.y, el.width, el.height, pageHeightPt);
 
-  // Background fill (used for highlights, boxes, and Acrobat-style whiteout text replacements)
+  // Background fill (for PDF replacements, paint strictly over tight originalMask so adjacent bullets/numbers stay untouched!)
   if (el.backgroundColor && el.backgroundColor !== 'transparent') {
     const bg = hexToRgbNormalized(el.backgroundColor);
-    const pad = el.isPdfReplacement ? 1.5 : 0;
+    const maskSource = el.isPdfReplacement && el.originalMask ? el.originalMask : el;
+    const maskRect = editorRectToPdfRect(
+      maskSource.x,
+      maskSource.y,
+      maskSource.width,
+      maskSource.height,
+      pageHeightPt
+    );
+    const pad = el.isPdfReplacement ? 0.5 : 0;
     pdfPage.drawRectangle({
-      x: rect.x - pad,
-      y: rect.y - pad,
-      width: rect.width + pad * 2,
-      height: rect.height + pad * 2,
+      x: maskRect.x - pad,
+      y: maskRect.y - pad,
+      width: maskRect.width + pad * 2,
+      height: maskRect.height + pad * 2,
       color: rgb(bg.r, bg.g, bg.b),
       opacity: el.opacity,
     });
@@ -153,8 +251,31 @@ async function drawTextElement(
   if (!el.text.trim()) return;
 
   const font = await resolveFont(doc, fontCache, el.fontFamily, el.bold, el.italic);
-  const paddingX = el.isPdfReplacement ? 1 : 4;
-  const paddingTop = el.isPdfReplacement ? 1 : 4;
+
+  // If text has Hebrew/Arabic/Unicode bullets or preserved non-standard font in browser,
+  // embed crisp 3x HiDPI rasterized text so font style, RTL, and bullets are preserved verbatim!
+  const needsUnicodeOrCustomFontRender =
+    !canFontEncodeText(el.text, font) ||
+    el.direction === 'rtl' ||
+    Boolean(el.originalFontName && el.isPdfReplacement);
+
+  if (needsUnicodeOrCustomFontRender) {
+    const pngBytes = rasterizeUnicodeTextToPngBytes(el);
+    if (pngBytes) {
+      const embedded = await doc.embedPng(pngBytes);
+      pdfPage.drawImage(embedded, {
+        x: rect.x,
+        y: rect.y,
+        width: rect.width,
+        height: rect.height,
+        opacity: el.opacity,
+      });
+      return;
+    }
+  }
+
+  const paddingX = el.isPdfReplacement ? 0 : 4;
+  const paddingTop = el.isPdfReplacement ? 0 : 4;
   const maxTextWidth = Math.max(10, el.width - paddingX * 2);
   const lines = wrapTextToLines(el.text, maxTextWidth, font, el.fontSize);
 

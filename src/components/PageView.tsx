@@ -834,6 +834,28 @@ export const PageView: React.FC<PageViewProps> = ({
               </div>
             )}
 
+          {/* Tight whiteout masks for PDF text replacements (covers ONLY exact original text bounds so adjacent bullets/numbers stay untouched!) */}
+          {page.elements.map((el) =>
+            el.type === 'text' &&
+            el.isPdfReplacement &&
+            el.originalMask &&
+            el.backgroundColor &&
+            el.backgroundColor !== 'transparent' ? (
+              <div
+                key={`mask_${el.id}`}
+                className="absolute pointer-events-none z-10"
+                style={{
+                  left: ptToPx(el.originalMask.x - 0.5, zoom),
+                  top: ptToPx(el.originalMask.y - 0.5, zoom),
+                  width: ptToPx(el.originalMask.width + 1, zoom),
+                  height: ptToPx(el.originalMask.height + 1, zoom),
+                  backgroundColor: el.backgroundColor,
+                  opacity: el.opacity,
+                }}
+              />
+            ) : null
+          )}
+
           {/* Interactive User Elements Layer */}
           {page.elements.map((el) => {
             const isSelected = selectedElementId === el.id;
@@ -887,13 +909,22 @@ export const PageView: React.FC<PageViewProps> = ({
                 {/* Render by element type */}
                 {el.type === 'text' && (
                   <div
+                    dir={el.direction ?? 'auto'}
                     className="w-full h-full overflow-hidden"
                     style={{
-                      backgroundColor: el.backgroundColor,
+                      // For PDF replacements with tight originalMask, background is painted strictly over originalMask above
+                      backgroundColor:
+                        el.isPdfReplacement && el.originalMask
+                          ? 'transparent'
+                          : el.backgroundColor,
                       padding: el.isPdfReplacement
-                        ? `${ptToPx(1, zoom)}px`
+                        ? '0px'
                         : `${ptToPx(4, zoom)}px`,
-                      fontFamily: cssFontFamily(el.fontFamily, el.originalFontName),
+                      fontFamily: cssFontFamily(
+                        el.fontFamily,
+                        el.originalFontName,
+                        el.originalCssFont
+                      ),
                       fontSize: ptToPx(el.fontSize, zoom),
                       fontWeight: el.fontWeight ?? (el.bold ? 700 : 400),
                       fontStyle: el.italic ? 'italic' : 'normal',
@@ -906,10 +937,11 @@ export const PageView: React.FC<PageViewProps> = ({
                     {isEditing ? (
                       <textarea
                         autoFocus
+                        dir={el.direction ?? 'auto'}
                         value={el.text}
                         onChange={(e) => {
                           const val = e.target.value;
-                          const scrollH = pxToPt(e.target.scrollHeight, zoom) + 8;
+                          const scrollH = pxToPt(e.target.scrollHeight, zoom) + 4;
                           updateElement(page.id, el.id, {
                             text: val,
                             height: Math.max(el.height, scrollH),
@@ -920,7 +952,11 @@ export const PageView: React.FC<PageViewProps> = ({
                         placeholder="Type text…"
                         className="block w-full h-full resize-none bg-transparent outline-none select-text p-0 m-0 border-0"
                         style={{
-                          fontFamily: cssFontFamily(el.fontFamily, el.originalFontName),
+                          fontFamily: cssFontFamily(
+                            el.fontFamily,
+                            el.originalFontName,
+                            el.originalCssFont
+                          ),
                           fontSize: ptToPx(el.fontSize, zoom),
                           fontWeight: el.fontWeight ?? (el.bold ? 700 : 400),
                           fontStyle: el.italic ? 'italic' : 'normal',

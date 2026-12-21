@@ -376,6 +376,8 @@ export const InspectorPanel: React.FC = () => {
                     {
                       fontFamily: val as FontFamilyKey,
                       originalFontName: undefined,
+                      originalCssFont: undefined,
+                      styleModified: true,
                     },
                     true
                   );

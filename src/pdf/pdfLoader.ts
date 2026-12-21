@@ -3,6 +3,7 @@ import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from 'pdfjs-dist/type
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { DetectedTextBlock, FontFamilyKey, PageModel } from '../types/editor';
 import { createId } from '../utils/units';
+import { ensureWebFontLoaded } from '../utils/webFonts';
 
 // Configure dedicated Web Worker so PDF parsing/rendering never blocks the UI thread
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
@@ -141,7 +142,13 @@ const KNOWN_FONT_ALIASES: Array<[RegExp, string, FontFamilyKey]> = [
   [/garamond/i, 'Garamond', 'times'],
   [/palatino/i, 'Palatino Linotype', 'times'],
   [/david/i, 'David', 'times'],
-  [/frank\s*ruhl/i, 'Frank Ruhl Libre', 'times'],
+  [/frank\s*ruhl|frankruehl/i, 'Frank Ruhl Libre', 'times'],
+  [/narkisim/i, 'Narkisim', 'times'],
+  [/miriam/i, 'Miriam', 'helvetica'],
+  [/aharoni/i, 'Aharoni', 'helvetica'],
+  [/gisha/i, 'Gisha', 'helvetica'],
+  [/levenim/i, 'Levenim MT', 'helvetica'],
+  [/alef/i, 'Alef', 'helvetica'],
   [/courier\s*new|couriernew/i, 'Courier New', 'courier'],
   [/^courier/i, 'Courier New', 'courier'],
   [/consolas/i, 'Consolas', 'courier'],
@@ -149,6 +156,7 @@ const KNOWN_FONT_ALIASES: Array<[RegExp, string, FontFamilyKey]> = [
   [/monaco/i, 'Monaco', 'courier'],
   [/jetbrains\s*mono/i, 'JetBrains Mono', 'courier'],
   [/calibri/i, 'Calibri', 'helvetica'],
+  [/aptos/i, 'Aptos', 'helvetica'],
   [/arial/i, 'Arial', 'helvetica'],
   [/helvetica\s*neue/i, 'Helvetica Neue', 'helvetica'],
   [/helvetica/i, 'Helvetica', 'helvetica'],
@@ -156,16 +164,63 @@ const KNOWN_FONT_ALIASES: Array<[RegExp, string, FontFamilyKey]> = [
   [/verdana/i, 'Verdana', 'helvetica'],
   [/tahoma/i, 'Tahoma', 'helvetica'],
   [/trebuchet/i, 'Trebuchet MS', 'helvetica'],
+  [/century\s*gothic/i, 'Century Gothic', 'helvetica'],
   [/roboto/i, 'Roboto', 'helvetica'],
   [/open\s*sans|opensans/i, 'Open Sans', 'helvetica'],
   [/lato/i, 'Lato', 'helvetica'],
   [/inter/i, 'Inter', 'helvetica'],
   [/montserrat/i, 'Montserrat', 'helvetica'],
+  [/poppins/i, 'Poppins', 'helvetica'],
+  [/noto\s*sans\s*hebrew/i, 'Noto Sans Hebrew', 'helvetica'],
+  [/noto\s*serif\s*hebrew/i, 'Noto Serif Hebrew', 'times'],
   [/noto\s*sans/i, 'Noto Sans', 'helvetica'],
   [/heebo/i, 'Heebo', 'helvetica'],
   [/assistant/i, 'Assistant', 'helvetica'],
   [/rubik/i, 'Rubik', 'helvetica'],
+  [/varela\s*round/i, 'Varela Round', 'helvetica'],
+  [/secular\s*one/i, 'Secular One', 'helvetica'],
 ];
+
+const RTL_CHAR_RE = /[\u0590-\u05FF\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/;
+
+/**
+ * Normalize Private Use Area bullet characters from Word/Symbol/Wingdings PDFs
+ * into real Unicode bullets so they never disappear or render as tofu boxes.
+ */
+export function normalizePdfText(str: string, rawFontName = ''): string {
+  let out = str
+    .replace(/\uF0B7|\uF09F|\uF06C/g, '•')
+    .replace(/\uF0A7|\uF06E/g, '▪')
+    .replace(/\uF06F|\uF0A1/g, '○')
+    .replace(/\uF0D8|\uF076/g, '➢')
+    .replace(/\uF0FC/g, '✓')
+    .replace(/\uF02D/g, '–');
+
+  if (/symbol|wingdings|webdings/i.test(rawFontName)) {
+    const trimmed = out.trim();
+    if (trimmed === '·' || trimmed === 'l' || trimmed === '•' || trimmed === '\u00B7') {
+      out = out.replace(trimmed, '•');
+    } else if (trimmed === 'o') {
+      out = out.replace(trimmed, '○');
+    } else if (trimmed === 'n' || trimmed === 'q') {
+      out = out.replace(trimmed, '▪');
+    }
+  }
+  return out;
+}
+
+/** Detect standalone list markers (e.g. "•", "1.", "2)", "א.", "-") so we never accidentally swallow or corrupt them */
+export function isListMarkerText(text: string): boolean {
+  const t = text.trim();
+  if (!t || t.length > 6) return false;
+  return /^([•▪○●◆◇■□➢✓\-–—]|\d{1,3}[.)]|[a-zA-Z][.)]|[\u05D0-\u05EA][.)'])$/.test(t);
+}
+
+export function detectTextDirection(text: string, pdfDir?: string): 'ltr' | 'rtl' {
+  if (RTL_CHAR_RE.test(text)) return 'rtl';
+  if (pdfDir === 'rtl') return 'rtl';
+  return 'ltr';
+}
 
 /**
  * Parse a real PDF font descriptor (e.g. "BCDEEE+Calibri-Bold" or "TimesNewRomanPS-BoldItalicMT")
@@ -179,6 +234,7 @@ export function parsePdfFontDescriptor(
 ): {
   fontFamily: FontFamilyKey;
   originalFontName?: string;
+  originalCssFont?: string;
   bold: boolean;
   fontWeight: number;
   italic: boolean;
@@ -187,6 +243,7 @@ export function parsePdfFontDescriptor(
   const rawName = fontObj?.name || fontObj?.loadedName || rawDescriptor || '';
   const stripped = rawName.replace(/^[A-Z]{6}\+/, '').trim();
   const sysStyle = fontObj?.systemFontInfo?.style ?? '';
+  const originalCssFont = fontObj?.systemFontInfo?.css || undefined;
 
   const combined = `${stripped} ${styleFamily} ${fontObj?.fallbackName ?? ''} ${sysStyle}`.toLowerCase();
 
@@ -219,6 +276,7 @@ export function parsePdfFontDescriptor(
       return {
         fontFamily: familyKey,
         originalFontName: cleanName,
+        originalCssFont,
         bold,
         fontWeight,
         italic,
@@ -265,7 +323,7 @@ export function parsePdfFontDescriptor(
     }
   }
 
-  return { fontFamily, originalFontName, bold, fontWeight, italic };
+  return { fontFamily, originalFontName, originalCssFont, bold, fontWeight, italic };
 }
 
 /**
@@ -316,9 +374,12 @@ interface RawSpan {
   fontSize: number;
   fontFamily: FontFamilyKey;
   originalFontName?: string;
+  originalCssFont?: string;
   bold: boolean;
   fontWeight: number;
   italic: boolean;
+  direction: 'ltr' | 'rtl';
+  isMarker: boolean;
 }
 
 /**
@@ -389,8 +450,8 @@ export async function extractPageTextBlocks(
   const spans: RawSpan[] = [];
   for (const item of textContent.items) {
     if (!('str' in item)) continue;
-    const str = item.str;
-    if (!str || !str.trim()) continue;
+    const rawStr = item.str;
+    if (!rawStr || !rawStr.trim()) continue;
 
     // Transform PDF text matrix into viewport (top-left origin) coordinates
     const tx = pdfjsLib.Util.transform(viewport.transform, item.transform);
@@ -401,19 +462,24 @@ export async function extractPageTextBlocks(
       styleObj?.ascent && styleObj.ascent > 0.4 && styleObj.ascent < 1.3
         ? styleObj.ascent
         : 0.85;
-    // tx[5] is baseline in top-left coords
-    const yTop = tx[5] - fontSize * ascentRatio;
-    const width = Math.max(item.width || str.length * fontSize * 0.5, 4);
+    // tx[5] is baseline in top-left coords; slight allowance for CSS line-height half-leading
+    const yTop = tx[5] - fontSize * (ascentRatio + 0.05);
+    const width = Math.max(item.width || rawStr.length * fontSize * 0.5, 4);
     const height = Math.max(item.height || fontSize * 1.2, fontSize * 1.15);
 
     const styleFamily = styleObj?.fontFamily ?? '';
     const commonFontObj = resolvedFonts.get(item.fontName);
+    const str = normalizePdfText(rawStr, commonFontObj?.name || item.fontName);
+    if (!str.trim()) continue;
+
     const parsedFont = parsePdfFontDescriptor(
       item.fontName,
       styleFamily,
       commonFontObj,
       fauxBoldFonts.has(item.fontName)
     );
+
+    const direction = detectTextDirection(str, 'dir' in item ? item.dir : undefined);
 
     spans.push({
       str,
@@ -424,126 +490,172 @@ export async function extractPageTextBlocks(
       fontSize,
       fontFamily: parsedFont.fontFamily,
       originalFontName: parsedFont.originalFontName,
+      originalCssFont: parsedFont.originalCssFont,
       bold: parsedFont.bold,
       fontWeight: parsedFont.fontWeight,
       italic: parsedFont.italic,
+      direction,
+      isMarker: isListMarkerText(str),
     });
   }
 
-  // Sort spans top-to-bottom, then left-to-right
-  spans.sort((a, b) => {
-    const dy = a.yTop - b.yTop;
-    if (Math.abs(dy) > Math.min(a.fontSize, b.fontSize) * 0.45) return dy;
-    return a.x - b.x;
-  });
-
-  // Group spans on the same horizontal line into clean editable blocks
-  const blocks: DetectedTextBlock[] = [];
-  let current: {
-    texts: string[];
-    x: number;
-    y: number;
-    right: number;
-    bottom: number;
-    fontSize: number;
-    fontFamily: FontFamilyKey;
-    originalFontName?: string;
-    bold: boolean;
-    fontWeight: number;
-    italic: boolean;
-  } | null = null;
-
-  const flush = () => {
-    if (!current) return;
-    const mergedText = current.texts.join('').replace(/\s+/g, ' ').trim();
-    if (!mergedText) {
-      current = null;
-      return;
-    }
-    blocks.push({
-      id: `blk_${sourcePdfId}_${pageIndex}_${blocks.length}`,
-      text: mergedText,
-      x: Math.max(0, current.x - 1),
-      y: Math.max(0, current.y - 1),
-      width: Math.max(24, current.right - current.x + 4),
-      height: Math.max(current.fontSize * 1.25, current.bottom - current.y + 2),
-      fontSize: Math.round(current.fontSize * 10) / 10,
-      fontFamily: current.fontFamily,
-      originalFontName: current.originalFontName,
-      bold: current.bold,
-      fontWeight: current.fontWeight,
-      italic: current.italic,
-    });
-    current = null;
-  };
-
+  // Group spans into horizontal visual lines first so RTL lines merge right-to-left
+  // and LTR lines merge left-to-right!
+  spans.sort((a, b) => a.yTop - b.yTop);
+  const visualLines: RawSpan[][] = [];
   for (const s of spans) {
-    if (!current) {
-      current = {
-        texts: [s.str],
-        x: s.x,
-        y: s.yTop,
-        right: s.x + s.width,
-        bottom: s.yTop + s.height,
-        fontSize: s.fontSize,
-        fontFamily: s.fontFamily,
-        originalFontName: s.originalFontName,
-        bold: s.bold,
-        fontWeight: s.fontWeight,
-        italic: s.italic,
-      };
-      continue;
-    }
-
-    // Detect double-struck faux-bold (identical text drawn twice within ~1.8pt offset)
-    const lastText = current.texts[current.texts.length - 1];
-    if (
-      lastText.trim() === s.str.trim() &&
-      Math.abs(s.x - current.x) < 2 &&
-      Math.abs(s.yTop - current.y) < 2
-    ) {
-      current.bold = true;
-      current.fontWeight = Math.max(current.fontWeight, 700);
-      continue;
-    }
-
-    const sameLine = Math.abs(s.yTop - current.y) <= Math.max(current.fontSize, s.fontSize) * 0.45;
-    const gap = s.x - current.right;
-    const closeHorizontally = gap >= -s.fontSize * 0.5 && gap <= s.fontSize * 2.2;
-    const similarSize = Math.abs(s.fontSize - current.fontSize) <= Math.max(2, current.fontSize * 0.25);
-    const sameFontStyle =
-      s.fontFamily === current.fontFamily &&
-      s.originalFontName === current.originalFontName &&
-      s.bold === current.bold &&
-      s.italic === current.italic;
-
-    if (sameLine && closeHorizontally && similarSize && sameFontStyle) {
-      const needsSpace = gap > s.fontSize * 0.18 && !current.texts[current.texts.length - 1].endsWith(' ') && !s.str.startsWith(' ');
-      if (needsSpace) current.texts.push(' ');
-      current.texts.push(s.str);
-      current.x = Math.min(current.x, s.x);
-      current.y = Math.min(current.y, s.yTop);
-      current.right = Math.max(current.right, s.x + s.width);
-      current.bottom = Math.max(current.bottom, s.yTop + s.height);
-      current.fontWeight = Math.max(current.fontWeight, s.fontWeight);
+    const existingLine = visualLines.find(
+      (line) =>
+        Math.abs(s.yTop - line[0].yTop) <= Math.max(line[0].fontSize, s.fontSize) * 0.48
+    );
+    if (existingLine) {
+      existingLine.push(s);
     } else {
-      flush();
-      current = {
-        texts: [s.str],
-        x: s.x,
-        y: s.yTop,
-        right: s.x + s.width,
-        bottom: s.yTop + s.height,
-        fontSize: s.fontSize,
-        fontFamily: s.fontFamily,
-        originalFontName: s.originalFontName,
-        bold: s.bold,
-        fontWeight: s.fontWeight,
-        italic: s.italic,
-      };
+      visualLines.push([s]);
     }
   }
-  flush();
+
+  const blocks: DetectedTextBlock[] = [];
+
+  for (const lineSpans of visualLines) {
+    // Determine dominant reading direction for this line
+    const rtlCount = lineSpans.filter((s) => s.direction === 'rtl').length;
+    const isRtlLine = rtlCount > 0;
+
+    // Sort in natural reading order: right-to-left for Hebrew/Arabic, left-to-right otherwise
+    lineSpans.sort((a, b) => (isRtlLine ? b.x - a.x : a.x - b.x));
+
+    let current: {
+      texts: string[];
+      x: number;
+      y: number;
+      right: number;
+      bottom: number;
+      fontSize: number;
+      fontFamily: FontFamilyKey;
+      originalFontName?: string;
+      originalCssFont?: string;
+      bold: boolean;
+      fontWeight: number;
+      italic: boolean;
+      direction: 'ltr' | 'rtl';
+      isMarker: boolean;
+    } | null = null;
+
+    const flush = () => {
+      if (!current) return;
+      const mergedText = current.texts.join('').replace(/\s+/g, ' ').trim();
+      if (!mergedText) {
+        current = null;
+        return;
+      }
+      blocks.push({
+        id: `blk_${sourcePdfId}_${pageIndex}_${blocks.length}`,
+        text: mergedText,
+        x: Math.max(0, current.x),
+        y: Math.max(0, current.y),
+        width: Math.max(12, current.right - current.x + 1),
+        height: Math.max(current.fontSize * 1.2, current.bottom - current.y + 1),
+        fontSize: Math.round(current.fontSize * 10) / 10,
+        fontFamily: current.fontFamily,
+        originalFontName: current.originalFontName,
+        originalCssFont: current.originalCssFont,
+        bold: current.bold,
+        fontWeight: current.fontWeight,
+        italic: current.italic,
+        direction: current.direction,
+      });
+      current = null;
+    };
+
+    for (const s of lineSpans) {
+      if (!current) {
+        current = {
+          texts: [s.str],
+          x: s.x,
+          y: s.yTop,
+          right: s.x + s.width,
+          bottom: s.yTop + s.height,
+          fontSize: s.fontSize,
+          fontFamily: s.fontFamily,
+          originalFontName: s.originalFontName,
+          originalCssFont: s.originalCssFont,
+          bold: s.bold,
+          fontWeight: s.fontWeight,
+          italic: s.italic,
+          direction: isRtlLine ? 'rtl' : s.direction,
+          isMarker: s.isMarker,
+        };
+        continue;
+      }
+
+      // Detect double-struck faux-bold (identical text drawn twice within ~1.8pt offset)
+      const lastText = current.texts[current.texts.length - 1];
+      if (
+        lastText.trim() === s.str.trim() &&
+        Math.abs(s.x - current.x) < 2 &&
+        Math.abs(s.yTop - current.y) < 2
+      ) {
+        current.bold = true;
+        current.fontWeight = Math.max(current.fontWeight, 700);
+        continue;
+      }
+
+      // Compute horizontal gap in reading direction
+      const gap = isRtlLine ? current.x - (s.x + s.width) : s.x - current.right;
+      const closeHorizontally = gap >= -s.fontSize * 0.5 && gap <= s.fontSize * 2.0;
+      const similarSize = Math.abs(s.fontSize - current.fontSize) <= Math.max(2, current.fontSize * 0.25);
+      const sameFontStyle =
+        s.fontFamily === current.fontFamily &&
+        s.originalFontName === current.originalFontName &&
+        s.bold === current.bold &&
+        s.italic === current.italic;
+
+      // Keep standalone list markers ("•", "1.", "2.", "א.") separate when separated by a tab/indent gap
+      // so editing list text NEVER deletes or shifts the original PDF bullet or number!
+      const separateListMarker =
+        (current.isMarker || s.isMarker) && gap > s.fontSize * 0.45;
+
+      if (closeHorizontally && similarSize && sameFontStyle && !separateListMarker) {
+        const needsSpace =
+          gap > s.fontSize * 0.16 &&
+          !current.texts[current.texts.length - 1].endsWith(' ') &&
+          !s.str.startsWith(' ');
+        if (needsSpace) current.texts.push(' ');
+        current.texts.push(s.str);
+        current.x = Math.min(current.x, s.x);
+        current.y = Math.min(current.y, s.yTop);
+        current.right = Math.max(current.right, s.x + s.width);
+        current.bottom = Math.max(current.bottom, s.yTop + s.height);
+        current.fontWeight = Math.max(current.fontWeight, s.fontWeight);
+        current.isMarker = false;
+      } else {
+        flush();
+        current = {
+          texts: [s.str],
+          x: s.x,
+          y: s.yTop,
+          right: s.x + s.width,
+          bottom: s.yTop + s.height,
+          fontSize: s.fontSize,
+          fontFamily: s.fontFamily,
+          originalFontName: s.originalFontName,
+          originalCssFont: s.originalCssFont,
+          bold: s.bold,
+          fontWeight: s.fontWeight,
+          italic: s.italic,
+          direction: isRtlLine ? 'rtl' : s.direction,
+          isMarker: s.isMarker,
+        };
+      }
+    }
+    flush();
+  }
+
+  // Preload any known web/Google fonts (e.g. Heebo, Assistant, Rubik, Open Sans) before user clicks text
+  for (const b of blocks) {
+    if (b.originalFontName) ensureWebFontLoaded(b.originalFontName);
+  }
 
   textBlocksCache.set(cacheKey, blocks);
   return blocks;
