@@ -55,8 +55,9 @@ src/
 ├── store/
 │   └── useEditorStore.ts       # Zustand store: pages, selection, tools, ribbon tab, zoom, undo/redo, toasts
 ├── components/
-│   ├── TopBar.tsx              # Editable title, New/Open/Merge PDF, Undo/Redo, Options button, Save PDF button
+│   ├── TopBar.tsx              # Editable title, New/Open/Merge PDF, Undo/Redo, Shortcuts button, Options button, Save PDF button
 │   ├── OptionsModal.tsx        # Display & Accessibility options: UI scale (80-160%), Senior Mode, High Contrast, Bold UI, button labels, default text size, panel toggles
+│   ├── ShortcutsModal.tsx      # Keyboard Shortcuts Cheat Sheet modal (Word formatting, tools, editing, zoom/file)
 │   ├── Ribbon.tsx              # Tabbed Word/Acrobat ribbon (Home, Insert, Page Layout, Edit PDF)
 │   ├── PageSizeMenu.tsx        # Popover menu with target page selector, px/mm/in/pt width & height inputs, presets, and Return to Original Size
 │   ├── PageThumbnails.tsx      # Left sidebar: lazy thumbnail canvases, drag-to-reorder, rotate/dup/delete
@@ -117,7 +118,7 @@ src/
 - [x] Page organizer: add blank page, duplicate, delete, rotate 90°, drag-and-drop reorder in thumbnails sidebar
 - [x] Editing tools: Select/Move/8-handle Resize, Add Text Box with inline editing & typography controls, Acrobat-style "Edit Existing PDF Text", Whiteout/Cover, Highlight (4 colors), Shapes (Rect, Ellipse, Line), Freehand Draw/Signature, Insert Image
 - [x] Lossless `.pdf` export preserving imported vectors + custom page dimensions + all overlays
-- [x] Undo/Redo (60-step stack) + keyboard shortcuts (`Ctrl+S`, `Ctrl+Z`, `Ctrl+Y`, `Ctrl+D`, `Del`, `Esc`, `Ctrl+Wheel`)
+- [x] Undo/Redo (60-step stack) + full Word & Acrobat keyboard shortcuts (`Ctrl+B/I/U`, `Ctrl+[/]`, `Ctrl+Shift+L/E/R`, `V/T/H/W/D`, `Ctrl+Enter`, `Ctrl+S/Z/Y/D`, `Ctrl++/-/0`, Arrow nudge, `Esc`, `Ctrl+/` or `?`) + **Shortcuts Cheat Sheet Modal** (`ShortcutsModal.tsx`)
 - [x] **Display & Accessibility Options (`OptionsModal.tsx`)**: Root `rem`-based UI scaling (`80%–160%`, presets for Compact 85%, Standard 100%, Large 120%, Extra Large 140%) that scales all UI chrome without distorting physical PDF page dimensions, one-click **Easy Reading (Senior Mode)** preset, High Contrast mode, Bold UI text, Always Show Button Labels, Default Document Font Size, panel visibility toggles, persisted in `localStorage` (`pdf-studio-ui-prefs-v1`)
 - [x] Unit tests (`vitest`) for unit math, Zustand store (resize/reset/UI prefs/undo-redo), & end-to-end PDF export + extended imported page resizing
 - [x] `AI_README.md` & `README.md`

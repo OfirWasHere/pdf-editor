@@ -7,6 +7,7 @@ import { InspectorPanel } from './components/InspectorPanel';
 import { StatusBar } from './components/StatusBar';
 import { ToastContainer } from './components/ToastContainer';
 import { OptionsModal } from './components/OptionsModal';
+import { ShortcutsModal } from './components/ShortcutsModal';
 import { useEditorStore } from './store/useEditorStore';
 
 export const App: React.FC = () => {
@@ -58,6 +59,7 @@ export const App: React.FC = () => {
       <StatusBar scrollContainerRef={scrollContainerRef} />
       <ToastContainer />
       <OptionsModal />
+      <ShortcutsModal />
     </div>
   );
 };

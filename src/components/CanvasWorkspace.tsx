@@ -35,48 +35,159 @@ export const CanvasWorkspace: React.FC<CanvasWorkspaceProps> = ({
   const [dragState, setDragState] = useState<'none' | 'pdf' | 'image'>('none');
   const dragDepthRef = useRef(0);
 
-  // Global keyboard shortcuts (Word & Acrobat conventions)
+  // Global keyboard shortcuts (Microsoft Word & Adobe Acrobat conventions)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      const isInputFocused =
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable);
+      const isEditorTextArea = Boolean(target?.dataset?.editorText === 'true');
+      const isOtherInputFocused =
+        !isEditorTextArea &&
+        Boolean(
+          target &&
+            (target.tagName === 'INPUT' ||
+              target.tagName === 'TEXTAREA' ||
+              target.tagName === 'SELECT' ||
+              target.isContentEditable)
+        );
 
       const mod = e.ctrlKey || e.metaKey;
+      const key = e.key.toLowerCase();
+      const state = useEditorStore.getState();
 
-      if (mod && e.key.toLowerCase() === 's') {
+      // Always-available shortcuts (even when typing inside a document text box)
+      if (mod && key === 's') {
         e.preventDefault();
         void exportCurrentDocument();
         return;
       }
 
-      if (e.key === 'Escape') {
-        setEditingElementId(null);
-        setActiveTool('select');
-        selectElement(useEditorStore.getState().activePageId, null);
+      if (mod && e.key === '/') {
+        e.preventDefault();
+        state.setShortcutsOpen(!state.shortcutsOpen);
         return;
       }
 
-      if (isInputFocused) return;
+      if (e.key === 'Escape') {
+        if (state.shortcutsOpen) {
+          state.setShortcutsOpen(false);
+          return;
+        }
+        if (state.optionsOpen) {
+          state.setOptionsOpen(false);
+          return;
+        }
+        setEditingElementId(null);
+        setActiveTool('select');
+        selectElement(state.activePageId, null);
+        return;
+      }
 
-      if (mod && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+      // Skip shortcuts when typing inside sidebar/toolbar inputs (like page width, title, etc.)
+      if (isOtherInputFocused) return;
+
+      // Word-style text formatting shortcuts — work BOTH while typing in a text box AND when one is selected!
+      const activePage = state.pages.find((p) => p.id === state.activePageId);
+      const selectedEl = activePage?.elements.find(
+        (item) => item.id === state.selectedElementId
+      );
+      const selectedText = selectedEl?.type === 'text' ? selectedEl : null;
+
+      if (mod && (selectedText || isEditorTextArea)) {
+        const currentStyle = selectedText ?? state.textDefaults;
+        if (key === 'b' && !e.shiftKey) {
+          e.preventDefault();
+          state.updateTextDefaults({ bold: !currentStyle.bold });
+          return;
+        }
+        if (key === 'i' && !e.shiftKey) {
+          e.preventDefault();
+          state.updateTextDefaults({ italic: !currentStyle.italic });
+          return;
+        }
+        if (key === 'u' && !e.shiftKey) {
+          e.preventDefault();
+          state.updateTextDefaults({ underline: !currentStyle.underline });
+          return;
+        }
+        if (e.key === ']' || (e.shiftKey && (e.key === '>' || e.key === '.'))) {
+          e.preventDefault();
+          state.updateTextDefaults({
+            fontSize: Math.min(144, Math.round(currentStyle.fontSize) + 2),
+          });
+          return;
+        }
+        if (e.key === '[' || (e.shiftKey && (e.key === '<' || e.key === ','))) {
+          e.preventDefault();
+          state.updateTextDefaults({
+            fontSize: Math.max(6, Math.round(currentStyle.fontSize) - 2),
+          });
+          return;
+        }
+        if (e.shiftKey && key === 'l') {
+          e.preventDefault();
+          state.updateTextDefaults({ align: 'left' });
+          return;
+        }
+        if (e.shiftKey && key === 'e') {
+          e.preventDefault();
+          state.updateTextDefaults({ align: 'center' });
+          return;
+        }
+        if (e.shiftKey && key === 'r') {
+          e.preventDefault();
+          state.updateTextDefaults({ align: 'right' });
+          return;
+        }
+      }
+
+      // Zoom & Page shortcuts (work when not typing in other form inputs)
+      if (mod && (e.key === '=' || e.key === '+')) {
+        e.preventDefault();
+        setZoom(state.zoom + 0.1);
+        return;
+      }
+      if (mod && e.key === '-') {
+        e.preventDefault();
+        setZoom(state.zoom - 0.1);
+        return;
+      }
+      if (mod && e.key === '0') {
+        e.preventDefault();
+        setZoom(1);
+        return;
+      }
+      if (mod && e.key === 'Enter') {
+        e.preventDefault();
+        state.addBlankPage(state.activePageId);
+        state.pushToast('Added new blank page', 'info');
+        return;
+      }
+
+      // Let native typing/selection/undo work inside active document textarea
+      if (isEditorTextArea) return;
+
+      // Shortcuts Cheat Sheet with '?'
+      if (e.key === '?' && !mod) {
+        e.preventDefault();
+        state.setShortcutsOpen(!state.shortcutsOpen);
+        return;
+      }
+
+      // History & element actions
+      if (mod && key === 'z' && !e.shiftKey) {
         e.preventDefault();
         undo();
       } else if (
-        (mod && e.key.toLowerCase() === 'y') ||
-        (mod && e.shiftKey && e.key.toLowerCase() === 'z')
+        (mod && key === 'y') ||
+        (mod && e.shiftKey && key === 'z')
       ) {
         e.preventDefault();
         redo();
-      } else if (mod && e.key.toLowerCase() === 'd') {
+      } else if (mod && key === 'd') {
         e.preventDefault();
         duplicateSelectedElement();
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
-        if (useEditorStore.getState().selectedElementId) {
+        if (state.selectedElementId) {
           e.preventDefault();
           deleteSelectedElement();
         }
@@ -86,25 +197,36 @@ export const CanvasWorkspace: React.FC<CanvasWorkspaceProps> = ({
         e.key === 'ArrowLeft' ||
         e.key === 'ArrowRight'
       ) {
-        const state = useEditorStore.getState();
-        if (!state.selectedElementId || state.editingElementId) return;
-        const page = state.pages.find((p) => p.id === state.activePageId);
-        const el = page?.elements.find((item) => item.id === state.selectedElementId);
-        if (!page || !el) return;
+        if (!state.selectedElementId || state.editingElementId || !activePage || !selectedEl) {
+          return;
+        }
         e.preventDefault();
         const step = e.shiftKey ? 10 : 2;
         const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
         const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
         state.updateElement(
-          page.id,
-          el.id,
+          activePage.id,
+          selectedEl.id,
           {
-            x: el.x + dx,
-            y: el.y + dy,
-            ...(el.type === 'text' ? { styleModified: true } : {}),
+            x: selectedEl.x + dx,
+            y: selectedEl.y + dy,
+            ...(selectedEl.type === 'text' ? { styleModified: true } : {}),
           },
           true
         );
+      } else if (!mod && !e.altKey) {
+        // Single-key quick tool switches (when not typing)
+        if (key === 'v') {
+          setActiveTool('select');
+        } else if (key === 't') {
+          setActiveTool('text');
+        } else if (key === 'h') {
+          setActiveTool('highlight');
+        } else if (key === 'w') {
+          setActiveTool('whiteout');
+        } else if (key === 'd') {
+          setActiveTool('draw');
+        }
       }
     };
 
@@ -118,6 +240,7 @@ export const CanvasWorkspace: React.FC<CanvasWorkspaceProps> = ({
     setActiveTool,
     selectElement,
     setEditingElementId,
+    setZoom,
   ]);
 
   // Ctrl + Wheel smooth zooming

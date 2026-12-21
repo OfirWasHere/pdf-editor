@@ -998,6 +998,7 @@ export const PageView: React.FC<PageViewProps> = ({
                     {isEditing ? (
                       <textarea
                         autoFocus
+                        data-editor-text="true"
                         dir={el.direction ?? 'auto'}
                         value={el.text}
                         onChange={(e) => {

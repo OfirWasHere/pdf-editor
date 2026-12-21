@@ -154,6 +154,7 @@ interface EditorState {
   showInspector: boolean;
   uiPrefs: UiPreferences;
   optionsOpen: boolean;
+  shortcutsOpen: boolean;
 
   textDefaults: TextDefaults;
   drawColor: string;
@@ -185,6 +186,7 @@ interface EditorState {
   toggleThumbnails: () => void;
   toggleInspector: () => void;
   setOptionsOpen: (open: boolean) => void;
+  setShortcutsOpen: (open: boolean) => void;
   updateUiPrefs: (patch: Partial<UiPreferences>) => void;
   applySeniorMode: () => void;
   resetUiPrefs: () => void;
@@ -284,6 +286,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
     showInspector: true,
     uiPrefs: loadUiPrefs(),
     optionsOpen: false,
+    shortcutsOpen: false,
 
     textDefaults: {
       fontFamily: 'helvetica',
@@ -407,6 +410,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
     toggleInspector: () => set((s) => ({ showInspector: !s.showInspector })),
 
     setOptionsOpen: (optionsOpen) => set({ optionsOpen }),
+    setShortcutsOpen: (shortcutsOpen) => set({ shortcutsOpen }),
 
     updateUiPrefs: (patch) =>
       set((state) => {

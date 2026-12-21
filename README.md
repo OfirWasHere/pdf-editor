@@ -110,20 +110,29 @@ Click **Options** in the top bar (or **UI 100%** in the bottom status bar) to cu
 
 ---
 
-### Keyboard Shortcuts & Mouse Controls
+### Keyboard Shortcuts & Cheat Sheet
+
+Click **Shortcuts** in the top bar (or press **`Ctrl + /`** or **`?`**) anytime to open the built-in **Keyboard Shortcuts Cheat Sheet** modal.
 
 | Shortcut / Action | What It Does |
 | --- | --- |
+| `Ctrl + B` / `Ctrl + I` / `Ctrl + U` | Toggle **Bold**, *Italic*, or <u>Underline</u> (works while typing or when a text box is selected!) |
+| `Ctrl + ]` / `Ctrl + [` (or `Ctrl + Shift + > / <`) | Increase / decrease font size by `2 pt` |
+| `Ctrl + Shift + L` / `E` / `R` | Align text Left / Center / Right |
+| `V` / `T` / `H` / `W` / `D` | Quick switch tools: Select, Add Text, Highlight, Whiteout, Draw/Sign |
+| `Ctrl + Enter` | Insert new blank page after current page |
 | `Ctrl + S` | Save / Export PDF |
 | `Ctrl + Z` | Undo (up to 60 steps) |
 | `Ctrl + Y` or `Ctrl + Shift + Z` | Redo |
 | `Ctrl + D` | Duplicate selected element |
 | `Delete` / `Backspace` | Delete selected element (when not typing inside text) |
 | `Arrow Keys` (`Shift + Arrow`) | Nudge selected element cleanly (`2 pt` / `10 pt`) |
-| `Esc` | Exit text editing, deselect, and return to Select tool |
+| `Esc` | Exit text editing, deselect, close modal, and return to Select tool |
+| `Ctrl + +` / `Ctrl + -` / `Ctrl + 0` | Zoom in / Zoom out / Reset zoom to 100% |
 | `Ctrl + Mouse Wheel` | Zoom in / out smoothly |
 | `Shift + Drag & Drop PDF` | Append / merge PDF pages into the current document |
 | `Shift + Drag Image Handle` | Resize image while locking its aspect ratio |
+| `Ctrl + /` or `?` | Open / close the Shortcuts Cheat Sheet modal |
 
 ---
 
@@ -195,19 +204,28 @@ npm run dev
 
 ---
 
-### קיצורי מקלדת שימושיים
+### קיצורי מקלדת (סגנון Word) ו-Cheat Sheet
+
+לחצו על כפתור **Shortcuts** בסרגל העליון (או **`Ctrl + /`** / **`?`**) כדי לפתוח בכל רגע את חלון ה-**Cheat Sheet** המלא של כל הקיצורים:
 
 | קיצור | פעולה |
 | --- | --- |
+| `Ctrl + B` / `Ctrl + I` / `Ctrl + U` | הדגשה (**Bold**), נטוי (*Italic*), קו תחתון (עובד גם תוך כדי הקלדה!) |
+| `Ctrl + ]` / `Ctrl + [` | הגדלת / הקטנת גודל הפונט (`±2 pt`) |
+| `Ctrl + Shift + L` / `E` / `R` | יישור טקסט לשמאל / מרכז / ימין |
+| `V` / `T` / `H` / `W` / `D` | מעבר מהיר בין כלים: בחירה, טקסט, מרקר, טיפקס, ציור/חתימה |
+| `Ctrl + Enter` | הוספת עמוד ריק חדש |
 | `Ctrl + S` | שמירה והורדת ה-PDF |
 | `Ctrl + Z` | ביטול פעולה (Undo — עד 60 צעדים) |
 | `Ctrl + Y` / `Ctrl + Shift + Z` | ביצוע מחדש (Redo) |
 | `Ctrl + D` | שכפול אלמנט נבחר |
 | `Delete` / `Backspace` | מחיקת אלמנט נבחר |
 | `חצים` (`Shift + חצים`) | הזזה מדויקת של אלמנט נבחר |
-| `Esc` | יציאה מעריכת טקסט וחזרה לכלי הבחירה |
+| `Esc` | יציאה מעריכת טקסט / סגירת חלון וחזרה לכלי הבחירה |
+| `Ctrl + +` / `Ctrl + -` / `Ctrl + 0` | זום פנימה / החוצה / איפוס ל-100% |
 | `Ctrl + גלגלת עכבר` | זום פנימה / החוצה |
 | `Shift + גרירת PDF` | צירוף / מיזוג עמודי PDF למסמך הנוכחי |
+| `Ctrl + /` או `?` | פתיחת חלון קיצורי המקלדת (Cheat Sheet) |
 
 ---
 

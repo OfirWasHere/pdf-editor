@@ -3,6 +3,7 @@ import {
   Download,
   FilePlus2,
   FolderOpen,
+  Keyboard,
   Layers,
   Loader2,
   Redo2,
@@ -24,6 +25,7 @@ export const TopBar: React.FC = () => {
   const isExporting = useEditorStore((s) => s.isExporting);
   const isLoadingPdf = useEditorStore((s) => s.isLoadingPdf);
   const setOptionsOpen = useEditorStore((s) => s.setOptionsOpen);
+  const setShortcutsOpen = useEditorStore((s) => s.setShortcutsOpen);
   const uiScale = useEditorStore((s) => s.uiPrefs.uiScale);
   const alwaysShowLabels = useEditorStore((s) => s.uiPrefs.alwaysShowLabels);
 
@@ -126,8 +128,20 @@ export const TopBar: React.FC = () => {
         </button>
       </div>
 
-      {/* Right: Options & Export PDF */}
+      {/* Right: Shortcuts, Options & Export PDF */}
       <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setShortcutsOpen(true)}
+          title="Keyboard Shortcuts Cheat Sheet (Ctrl+/ or ?)"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-medium border border-slate-700 transition-colors cursor-pointer"
+        >
+          <Keyboard className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+          <span className={alwaysShowLabels ? 'inline' : 'hidden md:inline'}>
+            Shortcuts
+          </span>
+        </button>
+
         <button
           type="button"
           onClick={() => setOptionsOpen(true)}

@@ -256,7 +256,7 @@ export const Ribbon: React.FC = () => {
                       ? 'bg-blue-100 text-blue-700'
                       : 'text-slate-700 hover:bg-slate-100'
                   }`}
-                  title="Bold"
+                  title="Bold (Ctrl+B)"
                 >
                   <Bold className="w-3.5 h-3.5" />
                 </button>
@@ -268,7 +268,7 @@ export const Ribbon: React.FC = () => {
                       ? 'bg-blue-100 text-blue-700'
                       : 'text-slate-700 hover:bg-slate-100'
                   }`}
-                  title="Italic"
+                  title="Italic (Ctrl+I)"
                 >
                   <Italic className="w-3.5 h-3.5" />
                 </button>
@@ -282,7 +282,7 @@ export const Ribbon: React.FC = () => {
                       ? 'bg-blue-100 text-blue-700'
                       : 'text-slate-700 hover:bg-slate-100'
                   }`}
-                  title="Underline"
+                  title="Underline (Ctrl+U)"
                 >
                   <Underline className="w-3.5 h-3.5" />
                 </button>
